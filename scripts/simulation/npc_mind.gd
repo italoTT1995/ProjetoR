@@ -7,8 +7,8 @@ class_name NPCMind
 var npc: NPCEntity
 
 # Memória de interações recentes
-var recent_thoughts: Array = []  # último pensamento gerado
-var decision_history: Array = []  # histórico de decisões tomadas
+var recent_thoughts: Array = []
+var decision_history: Array = []
 
 # Objetivos possíveis
 var available_goals: Array = [
@@ -67,20 +67,20 @@ func _evaluate_goal(goal: String, needs: Dictionary, personality: Dictionary) ->
 	match goal:
 		"find_food":
 			score = needs.hunger * 10.0
-			score *= (1.0 + personality.laziness * 0.5)  # preguiçoso adia comida
+			score *= (1.0 + personality.laziness * 0.5)
 		"find_sleep":
 			score = needs.sleep * 10.0
 			if personality.laziness > 0.7:
-				score *= 1.5  # preguiçoso dorme mais
+				score *= 1.5
 		"socialize":
 			score = needs.social * 8.0
-			score *= personality.sociability  # sociável busca mais interação
+			score *= personality.sociability
 		"work":
 			score = (1.0 - needs.hunger) * (1.0 - needs.sleep) * 5.0
-			score *= (1.0 - personality.laziness)  # não preguiçoso trabalha mais
+			score *= (1.0 - personality.laziness)
 		"explore":
 			score = personality.curiosity * 6.0
-			score *= (1.0 - needs.hunger)  # não explora se está com fome
+			score *= (1.0 - needs.hunger)
 		"rest":
 			score = (1.0 - needs.sleep) * 3.0
 			score *= personality.laziness
@@ -89,9 +89,9 @@ func _evaluate_goal(goal: String, needs: Dictionary, personality: Dictionary) ->
 			score *= personality.curiosity
 		"seek_safety":
 			score = needs.safety * 7.0
-			score *= (1.0 - personality.bravery)  # corajoso ignora perigo
+			score *= (1.0 - personality.bravery)
 		"survive":
-			score = 1.0  # baseline
+			score = 1.0
 
 	return score
 
@@ -125,7 +125,7 @@ func get_random_thought() -> String:
 		thoughts.append("Sinto falta de conversar com alguém.")
 
 	if personality.curiosity > 0.7:
-		thoughts.append("O que há além daquela montanha?")
+		thoughts.append("O que ha alem daquela montanha?")
 	if personality.aggressiveness > 0.7:
 		thoughts.append("Devo ser mais cuidadoso com quem confio.")
 
@@ -136,13 +136,15 @@ func get_random_thought() -> String:
 
 	return thoughts[randi() % thoughts.size()]
 
-## Gera pensamento sobre uma interação.
+## Gera pensamento sobre uma interacao.
 func generate_interaction_thought(other_entity_id: int, interaction_type: String) -> String:
 	var npc_ref := npc
 	if npc_ref == null:
 		return ""
 
-	var relationship := npc_ref.relationship_mgr.get_relationship(other_entity_id) if npc_ref.relationship_mgr != null else 0.0
+	var relationship := 0.0
+	if npc_ref.relationship_mgr != null:
+		relationship = npc_ref.relationship_mgr.get_relationship(other_entity_id)
 
 	match interaction_type:
 		"talk":
@@ -153,7 +155,7 @@ func generate_interaction_thought(other_entity_id: int, interaction_type: String
 			else:
 				return "Conversei com %d." % [other_entity_id]
 		"trade":
-			return "Fiz um comércio com %d." % [other_entity_id]
+			return "Fiz um comercio com %d." % [other_entity_id]
 		"fight":
 			return "%d me atacou! Vou me lembrar disso." % [other_entity_id]
 		"help":
@@ -162,7 +164,7 @@ func generate_interaction_thought(other_entity_id: int, interaction_type: String
 			return "%d me ignorou." % [other_entity_id]
 		_: return "Interagi com %d." % [other_entity_id]
 
-## Registra uma interação na memória da mente.
+## Registra uma interacao na memoria da mente.
 func record_interaction(other_entity_id: int, interaction_type: String) -> void:
 	var npc_ref := npc
 	if npc_ref == null:
@@ -186,7 +188,7 @@ func record_interaction(other_entity_id: int, interaction_type: String) -> void:
 	if events.size() > 50:
 		events.pop_front()
 
-## Retorna o último pensamento.
+## Retorna o ultimo pensamento.
 func get_last_thought() -> String:
 	if recent_thoughts.size() > 0:
 		return recent_thoughts[-1]

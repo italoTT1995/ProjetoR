@@ -1,7 +1,7 @@
 extends CharacterBody3D
 class_name PlayerController
 
-## Controlador do jogador local (câmera 3ª pessoa, movimento, vida, combate PvP).
+## Controlador do jogador local (camera 3a pessoa, movimento, vida, combate PvP).
 
 @export var walk_speed: float = 7.0
 @export var run_speed: float = 12.0
@@ -48,7 +48,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if event is InputEventMouseButton and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	# Clique esquerdo para atacar (quando não está em modo criador)
+	# Clique esquerdo para atacar (quando nao esta em modo criador)
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_request_attack()
 
@@ -94,7 +94,7 @@ func _request_attack() -> void:
 			attack_requested.emit(collider.peer_id, collider.global_position)
 		elif collider is Node3D:
 			# Verifica se é um PlayerSync remoto
-			var remote := collider.get_node_or_null("../")  # não confiável, placeholder
+			var remote := collider.get_node_or_null("../")
 			pass
 
 ## Aplica dano ao jogador local (chamado pelo host via rede).

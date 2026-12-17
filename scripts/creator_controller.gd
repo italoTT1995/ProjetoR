@@ -3,7 +3,7 @@ class_name CreatorController
 
 ## Modo Criador / Deus.
 ## Permite editar a altura do terreno via raio do mouse.
-## Em multijogador, apenas o cargo Administrador pode editar o terreno (validação via PermissionsManager).
+## Em multijogador, apenas o cargo Administrador pode editar o terreno.
 
 var active: bool = false
 var camera: Camera3D
@@ -11,13 +11,13 @@ var streamer: WorldStreamer
 var generator: WorldGenerator
 var hud_label: Label
 
-# Referência opcional ao gerenciador de permissões (multijogador).
-var permissions: PermissionsManager = nil
+# Referência opcional ao gerenciador de permissoes (multijogador).
+var permissions: PermissionsManager = null
 # Referência opcional ao sincronizador de mundo (multijogador).
-var world_sync: WorldSync = nil
-# ID do peer local (para validação de permissão).
+var world_sync: WorldSync = null
+# ID do peer local (para validacao de permissao).
 var local_peer_id: int = -1
-# Indica se este cliente é o anfitrião.
+# Indica se este cliente é o anfitriao.
 var is_host: bool = false
 
 func toggle() -> void:
@@ -34,7 +34,7 @@ func _process(_delta: float) -> void:
 		_edit_from_cursor(-1.0)
 
 func _edit_from_cursor(amount: float) -> void:
-	# Validação de permissão: apenas Administrador pode editar terreno.
+	# Validacao de permissao: apenas Administrador pode editar terreno.
 	if not _can_edit_terrain():
 		return
 
@@ -50,7 +50,7 @@ func _edit_from_cursor(amount: float) -> void:
 	streamer.rebuild_near(point)
 	_update_hud()
 
-	# Propaga a edição para os clientes se for o host em sessão ativa.
+	# Propaga a edicao para os clientes se for o host em sessao ativa.
 	if is_host and world_sync != null:
 		var new_height := generator.height_at(point.x, point.z)
 		world_sync.broadcast_terrain_edit(point.x, point.z, new_height)
