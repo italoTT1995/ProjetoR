@@ -1,60 +1,60 @@
 extends Node3D
 
-## WORLD FORGE — Orquestrador principal (Milestone 04: Shared Living World)
+## WORLD FORGE — Orquestrador principal
 
-# Referencias aos sistemas existentes (Milestone 02)
-var generator: WorldGenerator
-var streamer: WorldStreamer
-var player: PlayerController
-var creator: CreatorController
-var saver: SaveManager
-var hud: Label
-var water: MeshInstance3D
+# Sistemas base
+var generator
+var streamer
+var player
+var creator
+var saver
+var hud
+var water
 
-# Variaveis de ambiente
-var sun: DirectionalLight3D
-var environment: Environment
+# Ambiente
+var sun
+var environment
 
-# Novos sistemas (Milestone 04)
-var network: NetworkManager
-var session: SessionManager
-var permissions: PermissionsManager
-var world_state: WorldState
-var world_sync: WorldSync
-var game_manager: GameManager
+# Multiplayer
+var network
+var session
+var permissions
+var world_state
+var world_sync
+var game_manager
 
-# Sistemas de Gameplay
-var health: HealthSystem
-var inventory: InventorySystem
-var combat: CombatSystem
-var chat: ChatSystem
-var civilization: CivilizationSystem
-var day_night: DayNightCycle
-var profession: ProfessionSystem
+# Gameplay
+var health
+var inventory
+var combat
+var chat
+var civilization
+var day_night
+var profession
 
-# Sistemas de Simulacao Autonoma
-var simulation: AutonomousSimulation
+# Simulacao
+var simulation
 
-# UI de sessao
-var ui_layer: CanvasLayer
-var ui_panel: PanelContainer
-var ui_vbox: VBoxContainer
-var ui_status_label: Label
-var ui_player_list_label: Label
-var ui_input_ip: LineEdit
-var ui_input_name: LineEdit
-var ui_input_port: LineEdit
-var ui_btn_create_private: Button
-var ui_btn_create_public: Button
-var ui_btn_join: Button
-var ui_btn_leave: Button
-var ui_btn_close: Button
-var ui_visible: bool = false
+# UI
+var ui_layer
+var ui_panel
+var ui_vbox
+var ui_status_label
+var ui_player_list_label
+var ui_input_ip
+var ui_input_name
+var ui_input_port
+var ui_btn_create_private
+var ui_btn_create_public
+var ui_btn_join
+var ui_btn_leave
+var ui_btn_close
+var ui_visible = false
 
-# Sincronizacao de jogadores remotos
-var remote_players: Dictionary = {}
+# Jogadores remotos
+var remote_players = {}
 
-func _ready() -> void:
+func _ready():
 	# 1. Sistemas base
 	generator = WorldGenerator.new()
 	generator.configure(18427)
@@ -63,7 +63,7 @@ func _ready() -> void:
 	saver = SaveManager.new()
 	add_child(saver)
 
-	# 2. Sistemas multiplayer/gameplay PRIMEIRO
+	# 2. Multiplayer/gameplay primeiro
 	_setup_multiplayer_systems()
 
 	# 3. Ambiente
@@ -96,9 +96,9 @@ func _ready() -> void:
 	_create_session_ui()
 
 	print("WORLD FORGE MASSIVE ready. Explore with WASD and mouse.")
-	print("Pressione M para abrir o menu de sessao multijogador.")
+	print("Pressione ESC para abrir o menu de sessao multijogador.")
 
-func _process(_delta: float) -> void:
+func _process(delta):
 	if Input.is_action_just_pressed("creator_mode"):
 		creator.toggle()
 	if Input.is_action_just_pressed("save_game"):
@@ -112,10 +112,12 @@ func _process(_delta: float) -> void:
 	_update_hud_network_status()
 
 	if network != null and network.is_host and player != null:
-		_sync_local_player_transform(_delta)
+		_sync_local_player_transform(delta)
 
-# Setup dos sistemas multiplayer
-func _setup_multiplayer_systems() -> void:
+func _menu_key_just_pressed():
+	return Input.is_action_just_pressed("ui_cancel")
+
+func _setup_multiplayer_systems():
 	world_state = WorldState.new()
 	world_state.session_id = "world_forge_offline"
 	add_child(world_state)
@@ -237,13 +239,12 @@ func _setup_multiplayer_systems() -> void:
 	simulation.npc_died.connect(_on_npc_died)
 	simulation.simulation_tick.connect(_on_simulation_tick)
 
-# Criacao/entrada/sair de sessao
-func _create_private_session() -> void:
-	var name := ui_input_name.text
+func _create_private_session():
+	var name = ui_input_name.text
 	if name == "":
 		name = "Anfitriao"
-	var port_str := ui_input_port.text
-	var port := port_str.to_int()
+	var port_str = ui_input_port.text
+	var port = port_str.to_int()
 	if port <= 0:
 		port = 7000
 
@@ -260,12 +261,12 @@ func _create_private_session() -> void:
 		creator.is_host = true
 		creator.local_peer_id = network.local_peer_id
 
-func _create_public_session() -> void:
-	var name := ui_input_name.text
+func _create_public_session():
+	var name = ui_input_name.text
 	if name == "":
 		name = "Anfitriao"
-	var port_str := ui_input_port.text
-	var port := port_str.to_int()
+	var port_str = ui_input_port.text
+	var port = port_str.to_int()
 	if port <= 0:
 		port = 7000
 
@@ -282,34 +283,34 @@ func _create_public_session() -> void:
 		creator.is_host = true
 		creator.local_peer_id = network.local_peer_id
 
-func _join_session() -> void:
-	var ip := ui_input_ip.text
+func _join_session():
+	var ip = ui_input_ip.text
 	if ip == "":
 		ip = "127.0.0.1"
-	var name := ui_input_name.text
+	var name = ui_input_name.text
 	if name == "":
 		name = "Convidado"
-	var port_str := ui_input_port.text
-	var port := port_str.to_int()
+	var port_str = ui_input_port.text
+	var port = port_str.to_int()
 	if port <= 0:
 		port = 7000
 
 	if session.join_session(ip, name, port):
 		ui_status_label.text = "Conectando a %s:%d..." % [ip, port]
 
-func _leave_session() -> void:
+func _leave_session():
 	session.leave_session()
 	ui_status_label.text = "Saindo da sessao..."
 	_ui_reset_to_disconnected()
 
-func _close_ui() -> void:
+func _close_ui():
 	toggle_session_ui()
 
-func toggle_session_ui() -> void:
+func toggle_session_ui():
 	ui_visible = not ui_visible
 	ui_panel.visible = ui_visible
 
-func _ui_reset_to_disconnected() -> void:
+func _ui_reset_to_disconnected():
 	ui_btn_create_private.disabled = false
 	ui_btn_create_public.disabled = false
 	ui_btn_join.disabled = false
@@ -319,49 +320,48 @@ func _ui_reset_to_disconnected() -> void:
 	ui_input_port.editable = true
 	ui_status_label.text = "Desconectado."
 	ui_player_list_label.text = "Jogadores: 0"
-	remote_players.clear()
+	remote_players = {}
 
-# Sinais de rede e sessao
-func _on_network_peer_connected(peer_id: int) -> void:
+func _on_network_peer_connected(peer_id):
 	ui_status_label.text = "Peer conectado: %d" % [peer_id]
 
-func _on_network_peer_disconnected(peer_id: int) -> void:
-	var remote := remote_players.get(str(peer_id))
+func _on_network_peer_disconnected(peer_id):
+	var remote = remote_players.get(str(peer_id))
 	if remote != null:
 		remote.cleanup()
 		remote_players.erase(str(peer_id))
 	ui_status_label.text = "Peer desconectado: %d" % [peer_id]
 	_on_player_list_updated(session.participants.duplicate())
 
-func _on_network_connected_to_host(peer_id: int) -> void:
+func _on_network_connected_to_host(peer_id):
 	ui_status_label.text = "Conectado ao host. Peer ID: %d" % [peer_id]
 	if not network.is_host and peer_id > 0:
 		if not remote_players.has(str(1)):
-			var host_remote := PlayerSync.new()
+			var host_remote = PlayerSync.new()
 			host_remote.peer_id = 1
 			host_remote.setup(1, "Host", true, Vector3(0, 24, 0))
 			add_child(host_remote)
 			remote_players[str(1)] = host_remote
 
-func _on_host_peer_connected_spawn_remote(peer_id: int) -> void:
+func _on_host_peer_connected_spawn_remote(peer_id):
 	if not network.is_host:
 		return
 	if remote_players.has(str(peer_id)):
 		return
-	var remote := PlayerSync.new()
+	var remote = PlayerSync.new()
 	remote.peer_id = peer_id
 	remote.setup(peer_id, "Jogador_%d" % [peer_id], false, Vector3(0, 24, 0))
 	add_child(remote)
 	remote_players[str(peer_id)] = remote
 
-func _on_network_connection_failed(error: String) -> void:
+func _on_network_connection_failed(error):
 	ui_status_label.text = "Falha de conexao: %s" % [error]
 	_ui_reset_to_disconnected()
 
-func _on_session_created(is_host: bool) -> void:
+func _on_session_created(is_host):
 	ui_status_label.text = "Sessao criada. Voce e o %s." % ("anfitriao" if is_host else "participante")
 
-func _on_session_joined(peer_id: int, is_host: bool) -> void:
+func _on_session_joined(peer_id, _is_host):
 	ui_status_label.text = "Entrou na sessao."
 	ui_btn_create_private.disabled = true
 	ui_btn_create_public.disabled = true
@@ -374,29 +374,29 @@ func _on_session_joined(peer_id: int, is_host: bool) -> void:
 	creator.is_host = false
 	creator.local_peer_id = peer_id
 
-func _on_session_left() -> void:
+func _on_session_left():
 	_ui_reset_to_disconnected()
 	for key in remote_players.keys():
-		var remote := remote_players[key]
+		var remote = remote_players[key]
 		remote.queue_free()
-	remote_players.clear()
+	remote_players = {}
 	if player != null:
 		player.global_position = Vector3(0, 24, 0)
 
-func _on_session_ended_by_host() -> void:
+func _on_session_ended_by_host():
 	ui_status_label.text = "O anfitriao encerrou a sessao."
 	_ui_reset_to_disconnected()
 	for key in remote_players.keys():
-		var remote := remote_players[key]
+		var remote = remote_players[key]
 		remote.queue_free()
-	remote_players.clear()
+	remote_players = {}
 
-func _on_player_list_updated(players: Array) -> void:
-	var count := players.size()
+func _on_player_list_updated(players):
+	var count = players.size()
 	ui_player_list_label.text = "Jogadores: %d / 10" % [count]
-	var names := []
+	var names = []
 	for p in players:
-		var role_tag := ""
+		var role_tag = ""
 		if p.is_host:
 			role_tag = " [Host]"
 		names.append("%s%s" % [p.name, role_tag])
@@ -404,125 +404,121 @@ func _on_player_list_updated(players: Array) -> void:
 	if count >= 10:
 		ui_status_label.text = "Limite de jogadores alcançado (10)."
 
-func _on_max_players_reached() -> void:
+func _on_max_players_reached():
 	ui_status_label.text = "Sessao cheia: limite de 10 jogadores."
 
-func _on_action_denied(action: String, peer_id: int, reason: String) -> void:
+func _on_action_denied(_action, peer_id, _reason):
 	if peer_id == network.local_peer_id:
-		ui_status_label.text = "Acao negada: %s" % [reason]
+		ui_status_label.text = "Acao negada."
 
-# Sinais de gameplay
-func _on_player_died(peer_id: int, killer_peer_id: int) -> void:
-	var killer_name := session.get_participant_name(killer_peer_id) if killer_peer_id >= 0 else "desconhecido"
-	var victim_name := session.get_participant_name(peer_id)
+func _on_player_died(peer_id, killer_peer_id):
+	var killer_name = session.get_participant_name(killer_peer_id) if killer_peer_id >= 0 else "desconhecido"
+	var victim_name = session.get_participant_name(peer_id)
 	ui_status_label.text = "%s foi morto por %s!" % [victim_name, killer_name]
 	chat.send_message(1, "Sistema", "%s foi morto por %s." % [victim_name, killer_name])
 
-func _on_player_respawned(peer_id: int, position: Vector3) -> void:
-	var name := session.get_participant_name(peer_id)
+func _on_player_respawned(_peer_id, _position):
+	var name = session.get_participant_name(_peer_id)
 	ui_status_label.text = "%s respawnou." % [name]
 
-func _on_damage_dealt(attacker_peer: int, target_peer: int, amount: int) -> void:
-	var attacker_name := session.get_participant_name(attacker_peer)
-	var target_name := session.get_participant_name(target_peer)
+func _on_damage_dealt(attacker_peer, target_peer, amount):
+	var attacker_name = session.get_participant_name(attacker_peer)
+	var target_name = session.get_participant_name(target_peer)
 	ui_status_label.text = "%s causou %d de dano em %s." % [attacker_name, amount, target_name]
 
-func _on_player_killed(killer_peer: int, victim_peer: int) -> void:
-	var killer_name := session.get_participant_name(killer_peer)
-	var victim_name := session.get_participant_name(victim_peer)
+func _on_player_killed(killer_peer, victim_peer):
+	var killer_name = session.get_participant_name(killer_peer)
+	var victim_name = session.get_participant_name(victim_peer)
 	ui_status_label.text = "%s matou %s!" % [killer_name, victim_name]
 
-func _on_combat_denied(attacker_peer: int, reason: String) -> void:
+func _on_combat_denied(attacker_peer, _reason):
 	if attacker_peer == network.local_peer_id:
-		ui_status_label.text = "Combate negado: %s" % [reason]
+		ui_status_label.text = "Combate negado."
 
-func _on_chat_message(sender_peer: int, sender_name: String, message: String) -> void:
+func _on_chat_message(_sender_peer, sender_name, message):
 	ui_status_label.text = "[Chat] %s: %s" % [sender_name, message]
 
-func _on_civilization_created(civ_id: int, name: String, leader_peer: int) -> void:
-	var leader_name := session.get_participant_name(leader_peer)
+func _on_civilization_created(_civ_id, name, leader_peer):
+	var leader_name = session.get_participant_name(leader_peer)
 	ui_status_label.text = "Civilizacao '%s' criada por %s!" % [name, leader_name]
 
-func _on_player_joined_civilization(peer_id: int, civ_id: int) -> void:
-	var civ := civilization.get_civilization(civ_id)
-	var name := session.get_participant_name(peer_id)
+func _on_player_joined_civilization(peer_id, _civ_id):
+	var civ = civilization.get_civilization(_civ_id)
+	var name = session.get_participant_name(peer_id)
 	ui_status_label.text = "%s se juntou a civilizacao '%s'." % [name, civ.name]
 
-func _on_player_left_civilization(peer_id: int) -> void:
-	var name := session.get_participant_name(peer_id)
+func _on_player_left_civilization(peer_id):
+	var name = session.get_participant_name(peer_id)
 	ui_status_label.text = "%s saiu de sua civilizacao." % [name]
 
-func _on_alliance_declared(civ_id_1: int, civ_id_2: int) -> void:
-	var civ_1 := civilization.get_civilization(civ_id_1)
-	var civ_2 := civilization.get_civilization(civ_id_2)
+func _on_alliance_declared(civ_id_1, civ_id_2):
+	var civ_1 = civilization.get_civilization(civ_id_1)
+	var civ_2 = civilization.get_civilization(civ_id_2)
 	ui_status_label.text = "Alianca entre '%s' e '%s'!" % [civ_1.name, civ_2.name]
 
-func _on_war_declared(civ_id_1: int, civ_id_2: int) -> void:
-	var civ_1 := civilization.get_civilization(civ_id_1)
-	var civ_2 := civilization.get_civilization(civ_id_2)
+func _on_war_declared(civ_id_1, civ_id_2):
+	var civ_1 = civilization.get_civilization(civ_id_1)
+	var civ_2 = civilization.get_civilization(civ_id_2)
 	ui_status_label.text = "Guerra declarada entre '%s' e '%s'!" % [civ_1.name, civ_2.name]
 
-func _on_time_changed(hour: float, is_day: bool) -> void:
-	var phase := "Dia" if is_day else "Noite"
+func _on_time_changed(hour, is_day):
+	var phase = "Dia" if is_day else "Noite"
 	ui_status_label.text = "%s (%.1f horas)" % [phase, hour]
 
-# Sinais de simulacao autonoma
-func _on_npc_spawned(npc: NPCEntity) -> void:
+func _on_npc_spawned(npc):
 	ui_status_label.text = "NPC spawnado: %s (ID: %d)" % [npc.npc_name, npc.npc_id]
 	print("Simulacao: NPC %s nasceu." % [npc.npc_name])
 
-func _on_npc_despawned(npc_id: int) -> void:
+func _on_npc_despawned(npc_id):
 	ui_status_label.text = "NPC removido: %d" % [npc_id]
 
-func _on_npc_died(npc_id: int) -> void:
-	var npc_ref := simulation.get_npc(npc_id)
-	var name := npc_ref.npc_name if npc_ref != null else "Desconhecido"
+func _on_npc_died(npc_id):
+	var npc_ref = simulation.get_npc(npc_id)
+	var name = npc_ref.npc_name if npc_ref != null else "Desconhecido"
 	ui_status_label.text = "NPC %s morreu." % [name]
 	print("Simulacao: NPC %s (ID: %d) morreu." % [name, npc_id])
 
-func _on_simulation_tick(elapsed: float) -> void:
-	var count := simulation.get_npc_count()
+func _on_simulation_tick(_elapsed):
+	var count = simulation.get_npc_count()
 	if count > 0:
 		ui_player_list_label.text = "Jogadores: %d / 10 | NPCs vivos: %d" % [session.get_player_count(), count]
 
-# Sincronizacao de mundo recebida
-func _on_world_snapshot_received(snapshot: Dictionary) -> void:
+func _on_world_snapshot_received(snapshot):
 	ui_status_label.text = "Mundo sincronizado com o host."
 	if generator != null:
 		generator.configure(int(snapshot.get("world_seed", 18427)))
 	if streamer != null:
 		for key in streamer.chunks.keys():
-			var node := streamer.chunks[key]
+			var node = streamer.chunks[key]
 			node.queue_free()
-		streamer.chunks.clear()
+		streamer.chunks = {}
 		streamer.refresh_chunks()
 
-func _on_terrain_edit_received(position: Vector3, height: float) -> void:
+func _on_terrain_edit_received(position, height):
 	if generator != null:
-		var key := "%d:%d" % [roundi(position.x * 100.0), roundi(position.z * 100.0)]
+		var key = "%d:%d" % [roundi(position.x * 100.0), roundi(position.z * 100.0)]
 		generator.edits[key] = height
 	if streamer != null:
 		streamer.rebuild_near(position)
 
-func _on_built_object_received(obj_id: int, data: Dictionary) -> void:
+func _on_built_object_received(obj_id, data):
 	print("Objeto construido recebido: %d" % [obj_id])
 
-func _on_world_event_received(event: Dictionary) -> void:
+func _on_world_event_received(event):
 	print("Evento mundial: %s" % [event.get("type", "desconhecido")])
 
-# Sincronizacao de jogadores
-func _spawn_remote_player(peer_id: int, name: String, position: Vector3, is_host_player: bool) -> void:
+func _spawn_remote_player(peer_id, name, position, is_host_player):
 	if remote_players.has(str(peer_id)):
 		return
-	var remote := PlayerSync.new()
+	var remote = PlayerSync.new()
 	remote.peer_id = peer_id
 	remote.setup(peer_id, name, is_host_player, position)
 	add_child(remote)
 	remote_players[str(peer_id)] = remote
 
-var _transform_send_timer: float = 0.0
+var _transform_send_timer = 0.0
 
-func _sync_local_player_transform(delta: float) -> void:
+func _sync_local_player_transform(delta):
 	if player == null or network == null:
 		return
 	_transform_send_timer += delta
@@ -532,19 +528,18 @@ func _sync_local_player_transform(delta: float) -> void:
 	rpc("receive_remote_transform", network.local_peer_id, player.global_position, player.rotation)
 
 @rpc
-func receive_remote_transform(sender_peer: int, position: Vector3, rotation: Vector3) -> void:
+func receive_remote_transform(sender_peer, position, rotation):
 	if network != null and network.is_host:
 		if sender_peer == network.local_peer_id:
 			return
-	var remote := remote_players.get(str(sender_peer))
+	var remote = remote_players.get(str(sender_peer))
 	if remote != null:
 		remote.set_transform(position, rotation)
 	elif not network.is_host:
 		_spawn_remote_player(sender_peer, "Jogador_%d" % [sender_peer], position, false)
 
-# Sistemas existentes
-func _create_environment() -> void:
-	var world_env := WorldEnvironment.new()
+func _create_environment():
+	var world_env = WorldEnvironment.new()
 	environment = Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = Sky.new()
@@ -563,12 +558,12 @@ func _create_environment() -> void:
 	day_night.directional_light = sun
 	day_night.environment = environment
 
-	var water_body := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
+	var water_body = MeshInstance3D.new()
+	var plane = PlaneMesh.new()
 	plane.size = Vector2(100000, 100000)
 	water_body.mesh = plane
 	water_body.position.y = WorldGenerator.WATER_LEVEL
-	var water_mat := StandardMaterial3D.new()
+	var water_mat = StandardMaterial3D.new()
 	water_mat.albedo_color = Color(0.08, 0.30, 0.48, 0.78)
 	water_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	water_mat.roughness = 0.25
@@ -576,7 +571,7 @@ func _create_environment() -> void:
 	add_child(water_body)
 	water = water_body
 
-func _create_player() -> void:
+func _create_player():
 	player = PlayerController.new()
 	player.name = "Player"
 	player.position = Vector3(0, 24, 0)
@@ -584,18 +579,18 @@ func _create_player() -> void:
 	player.player_name = session.local_player_name if session != null else "Jogador"
 	player.health_system = health
 	player.attack_requested.connect(combat.attempt_attack)
-	var capsule := CapsuleShape3D.new()
+	var capsule = CapsuleShape3D.new()
 	capsule.radius = 0.42
 	capsule.height = 1.8
-	var collision := CollisionShape3D.new()
+	var collision = CollisionShape3D.new()
 	collision.shape = capsule
 	player.add_child(collision)
-	var body := MeshInstance3D.new()
-	var body_mesh := CapsuleMesh.new()
+	var body = MeshInstance3D.new()
+	var body_mesh = CapsuleMesh.new()
 	body_mesh.radius = 0.42
 	body_mesh.height = 1.8
 	body.mesh = body_mesh
-	var body_mat := StandardMaterial3D.new()
+	var body_mat = StandardMaterial3D.new()
 	body_mat.albedo_color = Color(0.25, 0.42, 0.78)
 	body.material_override = body_mat
 	player.add_child(body)
@@ -609,15 +604,15 @@ func _create_player() -> void:
 		profession.init_entity(player.peer_id)
 		player.profession_system = profession
 
-func _create_streamer() -> void:
+func _create_streamer():
 	streamer = WorldStreamer.new()
 	streamer.name = "WorldStreamer"
 	streamer.generator = generator
 	streamer.player = player
 	add_child(streamer)
 
-func _create_hud() -> void:
-	var layer := CanvasLayer.new()
+func _create_hud():
+	var layer = CanvasLayer.new()
 	add_child(layer)
 	hud = Label.new()
 	hud.position = Vector2(18, 16)
@@ -626,7 +621,7 @@ func _create_hud() -> void:
 	hud.add_theme_color_override("font_color", Color.WHITE)
 	layer.add_child(hud)
 
-func _create_session_ui() -> void:
+func _create_session_ui():
 	ui_layer = CanvasLayer.new()
 	add_child(ui_layer)
 
@@ -641,7 +636,7 @@ func _create_session_ui() -> void:
 	ui_vbox.size = Vector2(400, 320)
 	ui_panel.add_child(ui_vbox)
 
-	var title := Label.new()
+	var title = Label.new()
 	title.text = "WORLD FORGE — Sessao Multijogador"
 	title.add_theme_font_size_override("font_size", 18)
 	title.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9))
@@ -653,11 +648,11 @@ func _create_session_ui() -> void:
 	ui_status_label.add_theme_color_override("font_color", Color.YELLOW)
 	ui_vbox.add_child(ui_status_label)
 
-	var separator := Label.new()
+	var separator = Label.new()
 	separator.text = "---"
 	ui_vbox.add_child(separator)
 
-	var lb_name := Label.new()
+	var lb_name = Label.new()
 	lb_name.text = "Seu nome:"
 	lb_name.add_theme_font_size_override("font_size", 13)
 	ui_vbox.add_child(lb_name)
@@ -665,7 +660,7 @@ func _create_session_ui() -> void:
 	ui_input_name.text = "Jogador"
 	ui_vbox.add_child(ui_input_name)
 
-	var lb_ip := Label.new()
+	var lb_ip = Label.new()
 	lb_ip.text = "IP do host:"
 	lb_ip.add_theme_font_size_override("font_size", 13)
 	ui_vbox.add_child(lb_ip)
@@ -673,7 +668,7 @@ func _create_session_ui() -> void:
 	ui_input_ip.text = "127.0.0.1"
 	ui_vbox.add_child(ui_input_ip)
 
-	var lb_port := Label.new()
+	var lb_port = Label.new()
 	lb_port.text = "Porta:"
 	lb_port.add_theme_font_size_override("font_size", 13)
 	ui_vbox.add_child(lb_port)
@@ -709,29 +704,29 @@ func _create_session_ui() -> void:
 	ui_vbox.add_child(ui_player_list_label)
 
 	ui_btn_close = Button.new()
-	ui_btn_close.text = "Fechar menu (M)"
+	ui_btn_close.text = "Fechar menu (Esc)"
 	ui_btn_close.pressed.connect(_close_ui)
 	ui_vbox.add_child(ui_btn_close)
 
-func _update_hud_network_status() -> void:
-	var base := "WORLD FORGE | WASD mover | Mouse olhar | TAB criador | F5 salvar | F9 carregar | M sessao"
+func _update_hud_network_status():
+	var base = "WORLD FORGE | WASD mover | Mouse olhar | TAB criador | F5 salvar | F9 carregar | Esc sessao"
 	if network != null and network.is_connected:
-		var mode := "HOST" if network.is_host else "CLIENTE"
-		var peer := network.local_peer_id
+		var mode = "HOST" if network.is_host else "CLIENTE"
+		var peer = network.local_peer_id
 		base += " | Rede: %s (peer %d)" % [mode, peer]
 	if creator.active:
 		hud.text = "WORLD FORGE | MODO CRIADOR: ATIVO | Clique esquerdo: elevar | direito: abaixar"
 	else:
 		hud.text = base
 
-func _saving_world() -> void:
+func _saving_world():
 	saver.save_world(generator, world_state, health, inventory, civilization, day_night, simulation, profession)
 	hud.text = "WORLD FORGE | Mundo salvo localmente."
 
-func _loading_world() -> void:
+func _loading_world():
 	if saver.load_world(generator, world_state, health, inventory, civilization, day_night, simulation, profession):
 		for key in streamer.chunks.keys():
 			streamer.chunks[key].queue_free()
-		streamer.chunks.clear()
+		streamer.chunks = {}
 		streamer.refresh_chunks()
 		hud.text = "WORLD FORGE | Mundo carregado."
