@@ -583,7 +583,7 @@ func _sync_local_player_transform(delta: float) -> void:
 	_transform_send_timer = 0.0
 	rpc("receive_remote_transform", network.local_peer_id, player.global_position, player.rotation)
 
-@rpc("any_peer", "call_local", "reliable")
+@rpc
 func receive_remote_transform(sender_peer: int, position: Vector3, rotation: Vector3) -> void:
 	if network != null and network.is_host:
 		if sender_peer == network.local_peer_id:

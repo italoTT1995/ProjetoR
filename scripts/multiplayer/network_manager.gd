@@ -23,14 +23,11 @@ var local_peer_id: int = -1
 var host_port: int = DEFAULT_PORT
 
 func _ready() -> void:
-	# Conecta sinais da MultiplayerAPI para capturar eventos de rede.
 	Multiplayer.multiplayer_peer_connected.connect(_on_peer_connected)
 	Multiplayer.multiplayer_peer_disconnected.connect(_on_peer_disconnected)
 	Multiplayer.connected_to_server.connect(_on_connected_to_server)
 	Multiplayer.connection_failed.connect(_on_connection_failed)
 
-## Inicia o computador local como anfitrião (host).
-## Retorna true se conseguiu iniciar.
 func start_host(port: int = DEFAULT_PORT) -> bool:
 	if is_connected:
 		print("NetworkManager: já conectado. Desconecte antes de hospedar.")
@@ -52,7 +49,6 @@ func start_host(port: int = DEFAULT_PORT) -> bool:
 	host_started.emit(port)
 	return true
 
-## Conecta o computador local como cliente a um host remoto.
 func connect_to_host(ip: String, port: int = DEFAULT_PORT) -> bool:
 	if is_connected:
 		print("NetworkManager: já conectado. Desconecte antes de conectar a outro host.")
@@ -71,13 +67,11 @@ func connect_to_host(ip: String, port: int = DEFAULT_PORT) -> bool:
 	print("NetworkManager: conectando a %s:%d..." % [ip, port])
 	return true
 
-## Desconecta da rede e encerra a sessão.
 func disconnect() -> void:
 	if not is_connected:
 		return
 
 	if is_host:
-		# Notifica todos os peers antes de encerrar.
 		rpc("notify_host_shutdown")
 
 	Multiplayer.multiplayer_peer = null
@@ -91,7 +85,6 @@ func disconnect() -> void:
 
 	print("NetworkManager: desconectado.")
 
-## Retorna a lista de IDs de peers conectados (excluindo o local).
 func get_remote_peers() -> Array:
 	var ids := []
 	for id in Multiplayer.get_peers():
@@ -99,9 +92,12 @@ func get_remote_peers() -> Array:
 			ids.append(id)
 	return ids
 
-## Retorna true se o peer especificado é o anfitrião (ID 1 em Godot multiplayer).
 func is_peer_host(peer_id: int) -> bool:
 	return peer_id == 1
+
+@rpc
+func notify_host_shutdown() -> void:
+	pass
 
 # --- Callbacks internos da MultiplayerAPI ---
 
