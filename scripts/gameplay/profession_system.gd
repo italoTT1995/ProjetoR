@@ -1,9 +1,7 @@
 extends Node
 class_name ProfessionSystem
 
-## Sistema de Profissoes e Maestrias Livres (Estilo Flyff + Livre)
-## 6 Profissoes Base -> Arvores de Maestria -> Perks Ativos/Passivos
-## Funciona para Jogadores E NPCs
+## Sistema de Profissoes e Maestrias (Estilo Flyff + Livre)
 
 # Sinais
 signal profession_changed(entity_id: int, new_profession: String)
@@ -11,150 +9,28 @@ signal mastery_unlocked(entity_id: int, mastery_id: String)
 signal mastery_leveled_up(entity_id: int, mastery_id: String, new_level: int)
 signal mastery_xp_gained(entity_id: int, mastery_id: String, amount: float)
 
-# Definicao das profissoes base
-const BASE_PROFESSIONS: Dictionary = {
-	"guerreiro": {
-		"name": "Guerreiro",
-		"description": "Mestre do combate corpo a corpo, resistencia e lideranca tatica.",
-		"primary_stats": ["strength", "vitality", "leadership"],
-		"starting_masteries": ["espada_escudo", "duas_maos", "tanque"],
-		"mastery_branches": {
-			"espada_escudo": {
-				"name": "Espada & Escudo",
-				"max_level": 100,
-				"perks": []
-			},
-			"duas_maos": {
-				"name": "Armas de Duas Mao",
-				"max_level": 100,
-				"perks": []
-			},
-			"tanque": {
-				"name": "Tanque / Guardiao",
-				"max_level": 100,
-				"perks": []
-			}
-		}
-	},
-	"mago": {
-		"name": "Mago",
-		"description": "Manipulador de mana, elementos e tecnologia arcana.",
-		"primary_stats": ["intelligence", "willpower", "mana"],
-		"starting_masteries": ["fogo", "gelo", "arcano"],
-		"mastery_branches": {
-			"fogo": {
-				"name": "Piromancia",
-				"max_level": 100,
-				"perks": []
-			},
-			"gelo": {
-				"name": "Criomancia",
-				"max_level": 100,
-				"perks": []
-			},
-			"arcano": {
-				"name": "Arcano / Tecnomagia",
-				"max_level": 100,
-				"perks": []
-			}
-		}
-	},
-	"artesao": {
-		"name": "Artesao",
-		"description": "Criador de itens, aprimorador, engenheiro de magitech.",
-		"primary_stats": ["dexterity", "intelligence", "craftsmanship"],
-		"starting_masteries": ["ferreiro", "encantador", "engenheiro"],
-		"mastery_branches": {
-			"ferreiro": {
-				"name": "Ferreiro / Armoraria",
-				"max_level": 100,
-				"perks": []
-			},
-			"encantador": {
-				"name": "Encantador / Runas",
-				"max_level": 100,
-				"perks": []
-			},
-			"engenheiro": {
-				"name": "Engenheiro Magitech",
-				"max_level": 100,
-				"perks": []
-			}
-		}
-	},
-	"explorador": {
-		"name": "Explorador",
-		"description": "Viajante, coletor, sobrevivente, mestre do voo e montarias.",
-		"primary_stats": ["agility", "perception", "survival"],
-		"starting_masteries": ["voo", "coleta", "sobrevivencia"],
-		"mastery_branches": {
-			"voo": {
-				"name": "Mestre do Voo",
-				"max_level": 100,
-				"perks": []
-			},
-			"coleta": {
-				"name": "Coletor Supremo",
-				"max_level": 100,
-				"perks": []
-			},
-			"sobrevivencia": {
-				"name": "Sobrevivente",
-				"max_level": 100,
-				"perks": []
-			}
-		}
-	},
-	"comerciante": {
-		"name": "Comerciante",
-		"description": "Negociador, economista, mestre de mercado, caravanas.",
-		"primary_stats": ["charisma", "intelligence", "luck"],
-		"starting_masteries": ["negociacao", "caravana", "economia"],
-		"mastery_branches": {
-			"negociacao": {
-				"name": "Negociacao",
-				"max_level": 100,
-				"perks": []
-			},
-			"caravana": {
-				"name": "Mestre de Caravanas",
-				"max_level": 100,
-				"perks": []
-			},
-			"economia": {
-				"name": "Economista",
-				"max_level": 100,
-				"perks": []
-			}
-		}
-	},
-	"lider": {
-		"name": "Lider",
-		"description": "Comandante, diplomata, fundador de civilizacoes, inspirador.",
-		"primary_stats": ["leadership", "charisma", "wisdom"],
-		"starting_masteries": ["comando", "diplomacia", "inspiracao"],
-		"mastery_branches": {
-			"comando": {
-				"name": "Comando Tatico",
-				"max_level": 100,
-				"perks": []
-			},
-			"diplomacia": {
-				"name": "Diplomacia",
-				"max_level": 100,
-				"perks": []
-			},
-			"inspiracao": {
-				"name": "Inspiracao / Carisma",
-				"max_level": 100,
-				"perks": []
-			}
-		}
-	}
-}
+# Constantes de profissoes
+const PROF_GUERREIRO: String = "guerreiro"
+const PROF_MAGO: String = "mago"
+const PROF_ARTESAO: String = "artesao"
+const PROF_EXPLORADOR: String = "explorador"
+const PROF_COMERCIANTE: String = "comerciante"
+const PROF_LIDER: String = "lider"
 
-# Estado do sistema
+# Lista de profissoes disponiveis
+var profession_list: Array = [
+	PROF_GUERREIRO,
+	PROF_MAGO,
+	PROF_ARTESAO,
+	PROF_EXPLORADOR,
+	PROF_COMERCIANTE,
+	PROF_LIDER
+]
+
+# Estado: entity_id -> {profession: String, masteries: Dictionary, unlocked_perks: Array, profession_xp: float, profession_level: int}
 var entity_professions: Dictionary = {}
+
+# Referencias
 var network: NetworkManager
 var session: SessionManager
 
@@ -163,7 +39,7 @@ func _ready() -> void:
 		network.peer_connected.connect(_on_entity_connected)
 		network.peer_disconnected.connect(_on_entity_disconnected)
 
-## Inicializa profissao para uma entidade (jogador ou NPC).
+## Inicializa profissao para uma entidade.
 func init_entity(entity_id: int, profession: String = "", is_npc: bool = false) -> void:
 	var key := str(entity_id)
 	if entity_professions.has(key):
@@ -171,14 +47,13 @@ func init_entity(entity_id: int, profession: String = "", is_npc: bool = false) 
 
 	var chosen_profession := profession
 	if chosen_profession == "":
-		var profs := BASE_PROFESSIONS.keys()
-		chosen_profession := profs[randi() % profs.size()]
+		chosen_profession := profession_list[randi() % profession_list.size()]
 
-	if not BASE_PROFESSIONS.has(chosen_profession):
-		chosen_profession = "guerreiro"
+	if not _is_valid_profession(chosen_profession):
+		chosen_profession = PROF_GUERREIRO
 
 	var masteries := {}
-	var starting := BASE_PROFESSIONS[chosen_profession].starting_masteries
+	var starting := _get_starting_masteries(chosen_profession)
 	for m_id in starting:
 		masteries[m_id] = {"level": 1, "xp": 0.0}
 
@@ -196,7 +71,7 @@ func init_entity(entity_id: int, profession: String = "", is_npc: bool = false) 
 ## Muda a profissao base.
 func change_profession(entity_id: int, new_profession: String) -> bool:
 	var key := str(entity_id)
-	if not entity_professions.has(key) or not BASE_PROFESSIONS.has(new_profession):
+	if not entity_professions.has(key) or not _is_valid_profession(new_profession):
 		return false
 
 	var data := entity_professions[key]
@@ -206,7 +81,7 @@ func change_profession(entity_id: int, new_profession: String) -> bool:
 	data.masteries = {}
 	data.unlocked_perks = []
 
-	var starting := BASE_PROFESSIONS[new_profession].starting_masteries
+	var starting := _get_starting_masteries(new_profession)
 	for m_id in starting:
 		data.masteries[m_id] = {"level": 1, "xp": 0.0}
 
@@ -240,7 +115,7 @@ func gain_mastery_xp(entity_id: int, mastery_id: String, amount: float) -> void:
 	mastery.xp += amount
 
 	var new_level := _xp_to_level(mastery.xp)
-	new_level = clamp(new_level, 1, _get_max_level(mastery_id))
+	new_level = clamp(new_level, 1, 100)
 
 	if new_level > old_level:
 		mastery.level = new_level
@@ -259,11 +134,6 @@ func _can_unlock_mastery(entity_id: int, mastery_id: String) -> bool:
 		return false
 
 	var data := entity_professions[key]
-	var prof_data := BASE_PROFESSIONS[data.profession]
-
-	if prof_data.mastery_branches.has(mastery_id):
-		return true
-
 	return data.profession_level >= 50
 
 ## Retorna level atual de uma maestria.
@@ -299,8 +169,8 @@ func get_profession_data(entity_id: int) -> Dictionary:
 		return {}
 
 	var data := entity_professions[key]
-	var prof_info := BASE_PROFESSIONS[data.profession].duplicate()
-
+	var prof_info := {}
+	prof_info["profession"] = data.profession
 	prof_info["current_level"] = data.profession_level
 	prof_info["current_xp"] = data.profession_xp
 	prof_info["masteries_progress"] = data.masteries.duplicate()
@@ -326,24 +196,21 @@ func _on_entity_connected(peer_id: int) -> void:
 func _on_entity_disconnected(peer_id: int) -> void:
 	pass
 
-## Sugere profissao baseada em personalidade/necessidades do NPC.
+## Sugere profissao baseada em personalidade do NPC.
 func suggest_profession_for_npc(personality: Dictionary, needs: Dictionary) -> String:
 	var scores := {}
 
-	scores["guerreiro"] = personality.aggressiveness * 0.6 + personality.bravery * 0.4
-	scores["mago"] = personality.curiosity * 0.7 + (1.0 - personality.laziness) * 0.3
-	scores["artesao"] = (1.0 - personality.laziness) * 0.5 + personality.curiosity * 0.5
-	scores["explorador"] = personality.curiosity * 0.6 + personality.sociability * 0.4
-	scores["comerciante"] = personality.sociability * 0.6 + personality.honesty * 0.4
-	scores["lider"] = personality.sociability * 0.4 + personality.bravery * 0.3 + (1.0 - personality.aggressiveness) * 0.3
-	scores["alquimista"] = personality.curiosity * 0.5 + (1.0 - personality.laziness) * 0.3 + 0.2
-	scores["cacador"] = personality.aggressiveness * 0.4 + personality.curiosity * 0.4 + personality.bravery * 0.2
-	scores["sacerdote"] = personality.honesty * 0.5 + personality.sociability * 0.3 + (1.0 - personality.aggressiveness) * 0.2
+	scores[PROF_GUERREIRO] = personality.aggressiveness * 0.6 + personality.bravery * 0.4
+	scores[PROF_MAGO] = personality.curiosity * 0.7 + (1.0 - personality.laziness) * 0.3
+	scores[PROF_ARTESAO] = (1.0 - personality.laziness) * 0.5 + personality.curiosity * 0.5
+	scores[PROF_EXPLORADOR] = personality.curiosity * 0.6 + personality.sociability * 0.4
+	scores[PROF_COMERCIANTE] = personality.sociability * 0.6 + personality.honesty * 0.4
+	scores[PROF_LIDER] = personality.sociability * 0.4 + personality.bravery * 0.3 + (1.0 - personality.aggressiveness) * 0.3
 
-	var best := "guerreiro"
+	var best := PROF_GUERREIRO
 	var best_score := -1.0
-	for prof in scores.keys():
-		if scores[prof] > best_score:
+	for prof in profession_list:
+		if scores.has(prof) and scores[prof] > best_score:
 			best_score = scores[prof]
 			best = prof
 
@@ -353,13 +220,20 @@ func suggest_profession_for_npc(personality: Dictionary, needs: Dictionary) -> S
 func _xp_to_level(xp: float) -> int:
 	return int(sqrt(xp / 100.0)) + 1
 
-## Interna: retorna nivel maximo de uma maestria
-func _get_max_level(mastery_id: String) -> int:
-	for prof in BASE_PROFESSIONS.values():
-		for branch in prof.mastery_branches.values():
-			if branch.has(mastery_id):
-				return branch.max_level
-	return 100
+## Interna: retorna maestrias iniciais de uma profissao
+func _get_starting_masteries(profession: String) -> Array:
+	match profession:
+		PROF_GUERREIRO: return ["espada_escudo", "duas_maos", "tanque"]
+		PROF_MAGO: return ["fogo", "gelo", "arcano"]
+		PROF_ARTESAO: return ["ferreiro", "encantador", "engenheiro"]
+		PROF_EXPLORADOR: return ["voo", "coleta", "sobrevivencia"]
+		PROF_COMERCIANTE: return ["negociacao", "caravana", "economia"]
+		PROF_LIDER: return ["comando", "diplomacia", "inspiracao"]
+		_: return ["comum"]
+
+## Interna: verifica se profissao eh valida
+func _is_valid_profession(profession: String) -> bool:
+	return profession in profession_list
 
 ## Interna: verifica desbloqueio de perks
 func _check_perk_unlocks(entity_id: int, mastery_id: String, old_level: int, new_level: int) -> void:

@@ -106,7 +106,7 @@ func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("load_game"):
 		_loading_world()
 
-	if Input.is_key_just_pressed(KEY_M):
+	if _menu_key_just_pressed():
 		toggle_session_ui()
 
 	_update_hud_network_status()
