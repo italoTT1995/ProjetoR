@@ -10,8 +10,8 @@ class_name PermissionsManager
 
 # Sinais
 signal permission_changed(peer_id: int, role: String)
-action_authorized(action: String, peer_id: int)
-action_denied(action: String, peer_id: int, reason: String)
+signal action_authorized(action: String, peer_id: int)
+signal action_denied(action: String, peer_id: int, reason: String)
 
 # Mapeamento peer_id -> cargo
 var roles: Dictionary = {}
@@ -37,31 +37,31 @@ func set_role(peer_id: int, role: String) -> void:
 		return
 
 	if not _is_valid_role(role):
-		print("PermissionsManager: cargo inválido: %s" % [role])
+		print("PermissionsManager: cargo invalido: %s" % [role])
 		return
 
 	roles[str(peer_id)] = role
 	permission_changed.emit(peer_id, role)
 	print("PermissionsManager: peer %d agora é %s" % [peer_id, role])
 
-## Retorna o cargo de um peer (padrão: Convidado).
+## Retorna o cargo de um peer (padrao: Convidado).
 func get_role(peer_id: int) -> String:
 	return roles.get(str(peer_id), ROLE_GUEST)
 
-## Valida se um peer pode executar uma ação no mundo.
-## Ações: "build", "edit_terrain", "destroy_object", "interact", "explore", "admin_command"
+## Valida se um peer pode executar uma acao no mundo.
+## Acoes: "build", "edit_terrain", "destroy_object", "interact", "explore", "admin_command"
 func can_execute(peer_id: int, action: String) -> bool:
 	var role := get_role(peer_id)
 
 	match action:
 		"explore":
-			return true  # todos podem explorar
+			return true
 		"interact":
-			return role != ROLE_GUEST  # convidados não interagem
+			return role != ROLE_GUEST
 		"build":
 			return role == ROLE_ADMIN or role == ROLE_BUILDER
 		"edit_terrain":
-			return role == ROLE_ADMIN  # apenas admin edita terreno
+			return role == ROLE_ADMIN
 		"destroy_object":
 			return role == ROLE_ADMIN or role == ROLE_BUILDER
 		"admin_command":
@@ -69,36 +69,32 @@ func can_execute(peer_id: int, action: String) -> bool:
 		_:
 			return false
 
-## Valida e emite sinal de autorização ou negação.
+## Valida e emite sinal de autorizacao ou negacao.
 func validate_action(peer_id: int, action: String) -> bool:
 	if can_execute(peer_id, action):
 		action_authorized.emit(action, peer_id)
 		return true
 	else:
 		var role := get_role(peer_id)
-		var reason := "Cargo '%s' não tem permissão para '%s'." % [role, action]
+		var reason := "Cargo '%s' nao tem permissao para '%s'." % [role, action]
 		action_denied.emit(action, peer_id, reason)
-		print("PermissionsManager: ação negada para peer %d: %s" % [peer_id, reason])
+		print("PermissionsManager: acao negada para peer %d: %s" % [peer_id, reason])
 		return false
 
-## Retorna true se o peer especificado é o host (Administrador por definição).
 func _is_host() -> bool:
 	if session != null:
 		return session.is_host
 	return false
 
-## Verifica se o cargo é válido.
 func _is_valid_role(role: String) -> bool:
 	return role in [ROLE_ADMIN, ROLE_BUILDER, ROLE_ADVENTURER, ROLE_GUEST]
 
-## Quando um peer conecta, define seu cargo inicial.
 func _on_peer_connected(peer_id: int) -> void:
 	if _is_host():
 		if peer_id == 1:
-			roles[str(peer_id)] = ROLE_ADMIN  # host é admin
+			roles[str(peer_id)] = ROLE_ADMIN
 		else:
-			roles[str(peer_id)] = ROLE_GUEST  # novos conectam como convidados por padrão
+			roles[str(peer_id)] = ROLE_GUEST
 
-## Quando um peer desconecta, remove seu cargo.
 func _on_peer_disconnected(peer_id: int) -> void:
 	roles.erase(str(peer_id))

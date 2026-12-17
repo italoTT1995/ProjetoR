@@ -1,7 +1,0 @@
-res://scripts/main.gd
-res://scripts/gameplay/chat_system.gd
-res://scripts/gameplay/day_night_cycle.gd
-res://scripts/multiplayer/network_manager.gd
-res://scripts/multiplayer/player_sync.gd
-res://scripts/multiplayer/session_manager.gd
-res://scripts/multiplayer/world_sync.gd

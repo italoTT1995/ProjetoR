@@ -1,19 +1,19 @@
 extends Node
 class_name WorldSync
 
-## Sincronização incremental do mundo entre host e clientes.
-## Prioriza: seed, configuração, chunks relevantes, alterações de terreno,
-## construções e eventos importantes. Não envia tudo a cada frame.
+## Sincronizacao incremental do mundo entre host e clientes.
+## Prioriza: seed, configuracao, chunks relevantes, alteracoes de terreno,
+## construcoes e eventos importantes. Nao envia tudo a cada frame.
 
 # Sinais
-signal world_snapshot_received(Dictionary snapshot)
-signal terrain_edit_received(Vector3 position, float height)
-signal built_object_received(int obj_id, Dictionary data)
-signal world_event_received(Dictionary event)
-signal chunk_sync_requested(Array chunk_keys)
-signal chunk_data_received(int cx, int cz, Array vertex_data)
+signal world_snapshot_received(snapshot: Dictionary)
+signal terrain_edit_received(position: Vector3, height: float)
+signal built_object_received(obj_id: int, data: Dictionary)
+signal world_event_received(event: Dictionary)
+signal chunk_sync_requested(chunk_keys: Array)
+signal chunk_data_received(cx: int, cz: int, vertex_data: Array)
 
-# Referências
+# Referencias
 var network: NetworkManager
 var session: SessionManager
 var world_state: WorldState

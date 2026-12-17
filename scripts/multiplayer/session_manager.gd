@@ -1,22 +1,22 @@
 extends Node
 class_name SessionManager
 
-## Gerenciador de sessões multijogador.
-## Controla criar/entrar/sair/encerrar sessões, lista de participantes e limite de 10 jogadores.
+## Gerenciador de sessoes multijogador.
+## Controla criar/entrar/sair/encerrar sessoes, lista de participantes e limite de 10 jogadores.
 
 # Sinais
 signal session_created(is_host: bool)
 signal session_joined(peer_id: int, is_host: bool)
 signal session_left()
 signal session_ended_by_host()
-signal player_list_updated(Array players)  # Array de {peer_id, name, is_host}
+signal player_list_updated(players: Array)
 signal max_players_reached()
 signal connection_failed(error: String)
 
-# Configuração
+# Configuracao
 const MAX_PLAYERS: int = 10
 
-# Estado da sessão
+# Estado da sessao
 var is_host: bool = false
 var session_id: String = ""
 var session_port: int = 7000
@@ -27,7 +27,7 @@ var local_player_name: String = "Jogador"
 # Lista de participantes: {peer_id: int, name: String, is_host: bool}
 var participants: Array = []
 
-# Referências
+# Referencias
 var network: NetworkManager
 var permissions: PermissionsManager
 var world_state: WorldState
@@ -40,7 +40,7 @@ func _ready() -> void:
 		network.host_started.connect(_on_network_host_started)
 		network.connection_failed.connect(_on_network_connection_failed)
 
-## Cria uma sessão privada (apenas convite/IP direto).
+## Cria uma sessao privada (apenas convite/IP direto).
 func create_private_session(player_name: String, port: int = 7000) -> bool:
 	local_player_name = player_name
 	session_public = false
@@ -48,7 +48,7 @@ func create_private_session(player_name: String, port: int = 7000) -> bool:
 	session_id = "private_%d" % [Time.get_unix_time_from_system()]
 
 	if network == null:
-		print("SessionManager: NetworkManager não disponível.")
+		print("SessionManager: NetworkManager nao disponivel.")
 		return false
 
 	var success := network.start_host(port)
@@ -57,11 +57,11 @@ func create_private_session(player_name: String, port: int = 7000) -> bool:
 		_add_participant(network.local_peer_id, player_name, true)
 		_session_active()
 		session_created.emit(true)
-		print("SessionManager: sessão privada criada. Porta: %d" % [port])
+		print("SessionManager: sessao privada criada. Porta: %d" % [port])
 		return true
 	return false
 
-## Cria uma sessão pública (aparece no diretório futuro, acessível por IP).
+## Cria uma sessao publica (aparece no diretorio futuro, acessivel por IP).
 func create_public_session(player_name: String, port: int = 7000) -> bool:
 	local_player_name = player_name
 	session_public = true
@@ -77,11 +77,11 @@ func create_public_session(player_name: String, port: int = 7000) -> bool:
 		_add_participant(network.local_peer_id, player_name, true)
 		_session_active()
 		session_created.emit(true)
-		print("SessionManager: sessão pública criada. Porta: %d" % [port])
+		print("SessionManager: sessao publica criada. Porta: %d" % [port])
 		return true
 	return false
 
-## Entra em uma sessão existente por IP e porta.
+## Entra em uma sessao existente por IP e porta.
 func join_session(ip: String, player_name: String, port: int = 7000) -> bool:
 	local_player_name = player_name
 	session_ip = ip
@@ -89,7 +89,7 @@ func join_session(ip: String, player_name: String, port: int = 7000) -> bool:
 	session_public = false
 
 	if network == null:
-		print("SessionManager: NetworkManager não disponível.")
+		print("SessionManager: NetworkManager nao disponivel.")
 		return false
 
 	var success := network.connect_to_host(ip, port)
@@ -99,7 +99,7 @@ func join_session(ip: String, player_name: String, port: int = 7000) -> bool:
 		return true
 	return false
 
-## Sai da sessão atual.
+## Sai da sessao atual.
 func leave_session() -> void:
 	if network == null:
 		return
@@ -117,11 +117,11 @@ func leave_session() -> void:
 	is_host = false
 	session_id = ""
 
-## Verifica se há vaga para um novo jogador.
+## Verifica se ha vaga para um novo jogador.
 func can_accept_player() -> bool:
 	return participants.size() < MAX_PLAYERS
 
-## Adiciona um participante à lista (chamado pelo host quando um peer conecta).
+## Adiciona um participante a lista (chamado pelo host quando um peer conecta).
 func _add_participant(peer_id: int, name: String, is_host_player: bool) -> void:
 	for p in participants:
 		if p.peer_id == peer_id:
@@ -153,14 +153,14 @@ func _participants_clear() -> void:
 	participants.clear()
 	player_list_updated.emit([])
 
-## Retorna o nome do participante por peer_id (ou vazio se não encontrado).
+## Retorna o nome do participante por peer_id (ou vazio se nao encontrado).
 func get_participant_name(peer_id: int) -> String:
 	for p in participants:
 		if p.peer_id == peer_id:
 			return p.name
 	return ""
 
-## Retorna true se o peer é o anfitrião da sessão.
+## Retorna true se o peer eh o anfitriao da sessao.
 func is_peer_session_host(peer_id: int) -> bool:
 	for p in participants:
 		if p.peer_id == peer_id:
@@ -178,7 +178,7 @@ func _on_network_peer_connected(peer_id: int) -> void:
 		return
 
 	if not can_accept_player():
-		print("SessionManager: limite de %d jogadores alcançado. Recusando peer %d." % [MAX_PLAYERS, peer_id])
+		print("SessionManager: limite de %d jogadores alcancado. Recusando peer %d." % [MAX_PLAYERS, peer_id])
 		rpc_id(peer_id, "session_full")
 		return
 
@@ -201,13 +201,11 @@ func _on_network_connection_failed(error: String) -> void:
 
 # --- RPCs expostos para clientes ---
 
-## Solicitado pelo host para que o cliente envie seu nome.
 @rpc
 func request_player_name() -> void:
 	if network != null and not is_host:
 		rpc_id(1, "receive_player_name", local_player_name)
 
-## Recebe o nome de um cliente e adiciona à lista (executado pelo host).
 @rpc
 func receive_player_name(peer_id: int, name: String) -> void:
 	if not is_host:
@@ -218,31 +216,26 @@ func receive_player_name(peer_id: int, name: String) -> void:
 			break
 	player_list_updated.emit(participants.duplicate())
 
-## Notifica os clientes que o host está encerrando a sessão.
 @rpc
 func notify_host_shutdown() -> void:
 	_session_ended()
 	session_ended_by_host.emit()
 
-## Informa o cliente que a sessão está cheia (máximo 10).
 @rpc
 func session_full() -> void:
-	connection_failed.emit("Sessão cheia: limite de %d jogadores alcançado." % [MAX_PLAYERS])
+	connection_failed.emit("Sessao cheia: limite de %d jogadores alcancado." % [MAX_PLAYERS])
 	if network != null:
 		network.disconnect()
 	session_left.emit()
 
-## Ativa a sessão.
 func _session_active() -> void:
 	session_created.emit(is_host)
 
-## Encerra a sessão (host saindo).
 func _session_ended() -> void:
 	_participants_clear()
 	is_host = false
 	session_id = ""
 
-## Sai da sessão (cliente saindo).
 func _session_left() -> void:
 	_participants_clear()
 	is_host = false
