@@ -12,6 +12,10 @@ var saver: SaveManager
 var hud: Label
 var water: MeshInstance3D
 
+# --- Variáveis de ambiente (precisam ser acessíveis no setup) ---
+var sun: DirectionalLight3D
+var environment: Environment
+
 # --- Novos sistemas (Milestone 04) ---
 var network: NetworkManager
 var session: SessionManager
@@ -60,10 +64,10 @@ func _ready() -> void:
 	saver = SaveManager.new()
 	add_child(saver)
 
-	# --- 2. Sistemas multiplayer/gameplay PRIMEIRO (criam network, session, health, inventory, profession, etc.) ---
+	# --- 2. Sistemas multiplayer/gameplay PRIMEIRO ---
 	_setup_multiplayer_systems()
 
-	# --- 3. Ambiente (precisa de day_night que é criado no setup) ---
+	# --- 3. Ambiente (usa sun/environment que agora são variáveis de classe) ---
 	_create_environment()
 
 	# --- 4. Jogador (precisa de network, session, health, inventory, profession, combat) ---
@@ -75,7 +79,7 @@ func _ready() -> void:
 	# --- 6. HUD ---
 	_create_hud()
 
-	# --- 7. Creator (precisa de player, streamer, generator, hud, permissions, world_sync, network, session) ---
+	# --- 7. Creator ---
 	creator = CreatorController.new()
 	creator.camera = player.camera
 	creator.streamer = streamer
@@ -288,8 +292,6 @@ func _create_private_session() -> void:
 		ui_input_ip.editable = false
 		ui_input_name.editable = false
 		ui_input_port.editable = false
-		# Jogador local já existe (criado em _create_player)
-		# Define host como administrador
 		permissions.set_role(network.local_peer_id, permissions.ROLE_ADMIN)
 		creator.is_host = true
 		creator.local_peer_id = network.local_peer_id
@@ -363,7 +365,6 @@ func _on_network_peer_connected(peer_id: int) -> void:
 	ui_status_label.text = "Peer conectado: %d" % [peer_id]
 
 func _on_network_peer_disconnected(peer_id: int) -> void:
-	# Remove jogador remoto da cena
 	var remote := remote_players.get(str(peer_id))
 	if remote != null:
 		remote.cleanup()
@@ -373,7 +374,6 @@ func _on_network_peer_disconnected(peer_id: int) -> void:
 
 func _on_network_connected_to_host(peer_id: int) -> void:
 	ui_status_label.text = "Conectado ao host. Peer ID: %d" % [peer_id]
-	# O cliente cria um PlayerSync para o host (peer_id 1) para visualizá-lo.
 	if not network.is_host and peer_id > 0:
 		if not remote_players.has(str(1)):
 			var host_remote := PlayerSync.new()
@@ -381,9 +381,7 @@ func _on_network_connected_to_host(peer_id: int) -> void:
 			host_remote.setup(1, "Host", true, Vector3(0, 24, 0))
 			add_child(host_remote)
 			remote_players[str(1)] = host_remote
-		# O cliente não cria PlayerSync para si mesmo.
 
-## Quando o host aceita um novo peer, cria o PlayerSync correspondente na cena.
 func _on_host_peer_connected_spawn_remote(peer_id: int) -> void:
 	if not network.is_host:
 		return
@@ -418,13 +416,11 @@ func _on_session_joined(peer_id: int, is_host: bool) -> void:
 
 func _on_session_left() -> void:
 	_ui_reset_to_disconnected()
-	# Remove todos os jogadores remotos da cena
 	for key in remote_players.keys():
 		var remote := remote_players[key]
 		remote.queue_free()
 	remote_players.clear()
 	if player != null:
-		# Reposiciona o jogador local
 		player.global_position = Vector3(0, 24, 0)
 
 func _on_session_ended_by_host() -> void:
@@ -531,7 +527,6 @@ func _on_npc_died(npc_id: int) -> void:
 	print("Simulação: NPC %s (ID: %d) morreu." % [name, npc_id])
 
 func _on_simulation_tick(elapsed: float) -> void:
-	# Atualiza HUD com contagem de NPCs
 	var count := simulation.get_npc_count()
 	if count > 0:
 		ui_player_list_label.text = "Jogadores: %d / 10 | NPCs vivos: %d" % [session.get_player_count(), count]
@@ -542,10 +537,8 @@ func _on_simulation_tick(elapsed: float) -> void:
 
 func _on_world_snapshot_received(snapshot: Dictionary) -> void:
 	ui_status_label.text = "Mundo sincronizado com o host."
-	# Aplica seed ao gerador local para gerar os mesmos chunks
 	if generator != null:
 		generator.configure(int(snapshot.get("world_seed", 18427)))
-	# Reconstrói chunks visíveis com a seed do host
 	if streamer != null:
 		for key in streamer.chunks.keys():
 			var node := streamer.chunks[key]
@@ -554,16 +547,13 @@ func _on_world_snapshot_received(snapshot: Dictionary) -> void:
 		streamer.refresh_chunks()
 
 func _on_terrain_edit_received(position: Vector3, height: float) -> void:
-	# Aplica edição de terreno recebida do host (altura absoluta).
 	if generator != null:
 		var key := "%d:%d" % [roundi(position.x * 100.0), roundi(position.z * 100.0)]
 		generator.edits[key] = height
-	# Força reconstrução dos chunks próximos
 	if streamer != null:
 		streamer.rebuild_near(position)
 
 func _on_built_object_received(obj_id: int, data: Dictionary) -> void:
-	# Placeholder: objetos construídos seriam instanciados aqui no cliente.
 	print("Objeto construído recebido: %d" % [obj_id])
 
 func _on_world_event_received(event: Dictionary) -> void:
@@ -582,23 +572,19 @@ func _spawn_remote_player(peer_id: int, name: String, position: Vector3, is_host
 	add_child(remote)
 	remote_players[str(peer_id)] = remote
 
-# Sincroniza o transform do jogador local (host envia para clientes)
 var _transform_send_timer: float = 0.0
 
 func _sync_local_player_transform(delta: float) -> void:
 	if player == null or network == null:
 		return
 	_transform_send_timer += delta
-	if _transform_send_timer < 0.05:  # 20 vezes por segundo
+	if _transform_send_timer < 0.05:
 		return
 	_transform_send_timer = 0.0
-	# Envia o transform do jogador local para todos os clientes via RPC.
-	# Cada PlayerSync nos clientes aplica apenas se o peer_id bater com o seu.
 	Multiplayer.rpc("receive_remote_transform", network.local_peer_id, player.global_position, player.rotation)
 
 [remote]
 func receive_remote_transform(sender_peer: int, position: Vector3, rotation: Vector3) -> void:
-	# Se somos o host, não precisamos aplicar nossa própria posição.
 	if network != null and network.is_host:
 		if sender_peer == network.local_peer_id:
 			return
@@ -606,7 +592,6 @@ func receive_remote_transform(sender_peer: int, position: Vector3, rotation: Vec
 	if remote != null:
 		remote.set_transform(position, rotation)
 	elif not network.is_host:
-		# Se não temos PlayerSync para este peer, cria um placeholder.
 		_spawn_remote_player(sender_peer, "Jogador_%d" % [sender_peer], position, false)
 
 # =====================================================================
@@ -615,7 +600,7 @@ func receive_remote_transform(sender_peer: int, position: Vector3, rotation: Vec
 
 func _create_environment() -> void:
 	var world_env := WorldEnvironment.new()
-	var environment := Environment.new()
+	environment = Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = Sky.new()
 	environment.sky.sky_material = ProceduralSkyMaterial.new()
@@ -623,13 +608,16 @@ func _create_environment() -> void:
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world_env.environment = environment
 	add_child(world_env)
-	day_night.environment = environment
-	var sun := DirectionalLight3D.new()
+
+	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -32, 0)
 	sun.shadow_enabled = true
 	sun.light_energy = 1.2
 	add_child(sun)
+
 	day_night.directional_light = sun
+	day_night.environment = environment
+
 	var water_body := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(100000, 100000)
@@ -668,13 +656,12 @@ func _create_player() -> void:
 	player.add_child(body)
 	add_child(player)
 
-	# Inicializa vida do jogador local
 	if health != null:
 		health.init_player(player.peer_id)
 	if inventory != null:
 		inventory.init_player(player.peer_id)
 	if profession != null:
-		profession.init_entity(player.peer_id)  # Profissão aleatória ou pode escolher
+		profession.init_entity(player.peer_id)
 		player.profession_system = profession
 
 func _create_streamer() -> void:
@@ -784,7 +771,7 @@ func _create_session_ui() -> void:
 func _update_hud_network_status() -> void:
 	var base := "WORLD FORGE | WASD mover | Mouse olhar | TAB criador | F5 salvar | F9 carregar | M sessão"
 	if network != null and network.is_connected:
-		var mode := if network.is_host, "HOST", "CLIENTE"
+		var mode := "HOST" if network.is_host else "CLIENTE"
 		var peer := network.local_peer_id
 		base += " | Rede: %s (peer %d)" % [mode, peer]
 	if creator.active:
