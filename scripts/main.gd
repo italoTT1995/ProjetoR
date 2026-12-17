@@ -399,7 +399,7 @@ func _on_network_connection_failed(error: String) -> void:
 	_ui_reset_to_disconnected()
 
 func _on_session_created(is_host: bool) -> void:
-	ui_status_label.text = "Sessão criada. Você é o %s." % (if is_host, "anfitrião", "participante")
+	ui_status_label.text = "Sessão criada. Você é o %s." % ("anfitrião" if is_host else "participante")
 
 func _on_session_joined(peer_id: int, is_host: bool) -> void:
 	ui_status_label.text = "Entrou na sessão."
