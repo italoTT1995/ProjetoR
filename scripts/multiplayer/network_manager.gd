@@ -78,7 +78,7 @@ func disconnect() -> void:
 
 	if is_host:
 		# Notifica todos os peers antes de encerrar.
-		Multiplayer.rpc("notify_host_shutdown")
+		rpc("notify_host_shutdown")
 
 	Multiplayer.multiplayer_peer = null
 	if peer != null:

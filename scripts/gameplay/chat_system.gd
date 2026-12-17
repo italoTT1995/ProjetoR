@@ -51,7 +51,7 @@ func send_message(sender_peer: int, sender_name: String, message: String) -> boo
 		chat_history.pop_front()
 
 	# Broadcast para todos os clientes
-	Multiplayer.rpc("receive_chat_message", sender_peer, sender_name, message)
+	rpc("receive_chat_message", sender_peer, sender_name, message)
 	message_received.emit(sender_peer, sender_name, message)
 
 	print("ChatSystem: %s: %s" % [sender_name, message])
@@ -60,7 +60,7 @@ func send_message(sender_peer: int, sender_name: String, message: String) -> boo
 ## Envia o histórico do chat para um jogador recém-conectado.
 func send_history_to(peer_id: int) -> void:
 	for entry in chat_history:
-		Multiplayer.rpc_id(peer_id, "receive_chat_message", entry.sender_peer, entry.sender_name, entry.message)
+		rpc_id(peer_id, "receive_chat_message", entry.sender_peer, entry.sender_name, entry.message)
 
 ## Retorna o histórico do chat.
 func get_history() -> Array:
@@ -69,7 +69,7 @@ func get_history() -> Array:
 # --- RPCs ---
 
 ## Recebe uma mensagem de chat (apenas clientes).
-[remote]
+@rpc("any_peer", "call_local", "reliable")
 func receive_chat_message(sender_peer: int, sender_name: String, message: String) -> void:
 	if _is_host():
 		return

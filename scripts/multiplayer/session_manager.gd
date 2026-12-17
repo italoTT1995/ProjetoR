@@ -183,11 +183,11 @@ func _on_network_peer_connected(peer_id: int) -> void:
 	if not can_accept_player():
 		# Recusa o 11º participante: notifica o cliente via RPC.
 		print("SessionManager: limite de %d jogadores alcançado. Recusando peer %d." % [MAX_PLAYERS, peer_id])
-		Multiplayer.rpc_id(peer_id, "session_full")
+		rpc_id(peer_id, "session_full")
 		return
 
 	# Solicita o nome do jogador recém-conectado via RPC.
-	Multiplayer.rpc_id(peer_id, "request_player_name")
+	rpc_id(peer_id, "request_player_name")
 
 func _on_network_peer_disconnected(peer_id: int) -> void:
 	_remove_participant(peer_id)
@@ -209,13 +209,13 @@ func _on_network_connection_failed(error: String) -> void:
 # --- RPCs expostos para clientes ---
 
 ## Solicitado pelo host para que o cliente envie seu nome.
-[remote]
+@rpc("any_peer", "call_local", "reliable")
 func request_player_name() -> void:
 	if network != null and not is_host:
-		Multiplayer.rpc_id(1, "receive_player_name", local_player_name)
+		rpc_id(1, "receive_player_name", local_player_name)
 
 ## Recebe o nome de um cliente e adiciona à lista (executado pelo host).
-[remote]
+@rpc("any_peer", "call_local", "reliable")
 func receive_player_name(peer_id: int, name: String) -> void:
 	if not is_host:
 		return
@@ -227,13 +227,13 @@ func receive_player_name(peer_id: int, name: String) -> void:
 	player_list_updated.emit(participants.duplicate())
 
 ## Notifica os clientes que o host está encerrando a sessão.
-[remote]
+@rpc("any_peer", "call_local", "reliable")
 func notify_host_shutdown() -> void:
 	_session_ended()
 	session_ended_by_host.emit()
 
 ## Informa o cliente que a sessão está cheia (máximo 10).
-[remote]
+@rpc("any_peer", "call_local", "reliable")
 func session_full() -> void:
 	connection_failed.emit("Sessão cheia: limite de %d jogadores alcançado." % [MAX_PLAYERS])
 	if network != null:

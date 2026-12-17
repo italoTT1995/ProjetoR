@@ -123,11 +123,11 @@ func maybe_send_transform(current_pos: Vector3, current_rot: Vector3, delta: flo
 	send_accumulator = 0.0
 
 	# Envia para todos os clientes via RPC (executado no nó do jogador local pelo host)
-	Multiplayer.rpc("receive_remote_transform", peer_id, current_pos, current_rot)
+	rpc("receive_remote_transform", peer_id, current_pos, current_rot)
 	return true
 
 ## Recebe transform de um jogador remoto (RPC).
-[remote]
+@rpc("any_peer", "call_local", "reliable")
 func receive_remote_transform(sender_peer: int, position: Vector3, rotation: Vector3) -> void:
 	if peer_id != sender_peer:
 		return

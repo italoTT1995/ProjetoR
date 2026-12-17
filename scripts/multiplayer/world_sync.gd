@@ -35,7 +35,7 @@ func send_initial_snapshot(target_peer: int) -> void:
 	if world_state == null:
 		return
 	var snapshot := world_state.get_sync_snapshot()
-	Multiplayer.rpc_id(target_peer, "receive_world_snapshot", snapshot)
+	rpc_id(target_peer, "receive_world_snapshot", snapshot)
 
 ## Envia uma alteração de terreno para todos os clientes (ou um específico).
 func broadcast_terrain_edit(x: float, z: float, height: float) -> void:
@@ -53,15 +53,15 @@ func _flush_pending_edits() -> void:
 		return
 	var edits_copy := pending_edits.duplicate()
 	pending_edits.clear()
-	Multiplayer.rpc("receive_terrain_edits_batch", edits_copy)
+	rpc("receive_terrain_edits_batch", edits_copy)
 
 ## Registra e propaga uma construção de objeto (apenas o host valida e propaga).
 func broadcast_built_object(obj_id: int, data: Dictionary) -> void:
-	Multiplayer.rpc("receive_built_object", obj_id, data)
+	rpc("receive_built_object", obj_id, data)
 
 ## Registra e propaga um evento mundial.
 func broadcast_world_event(event_type: String, data: Dictionary) -> void:
-	Multiplayer.rpc("receive_world_event", event_type, data)
+	rpc("receive_world_event", event_type, data)
 
 ## Solicita chunks ao host (cliente chama ao entrar ou ao se mover para nova região).
 func request_chunks(chunk_keys: Array) -> void:
@@ -83,12 +83,12 @@ func send_chunk_data(target_peer: int, cx: int, cz: int) -> void:
 	for v in vertices:
 		vertex_array.append([v.x, v.y, v.z])
 
-	Multiplayer.rpc_id(target_peer, "receive_chunk_data", cx, cz, vertex_array)
+	rpc_id(target_peer, "receive_chunk_data", cx, cz, vertex_array)
 
 # --- RPCs recebidos pelos clientes ---
 
 ## Recebe o snapshot completo do mundo (apenas cliente).
-[remote]
+@rpc("any_peer", "call_local", "reliable")
 func receive_world_snapshot(snapshot: Dictionary) -> void:
 	if network.is_host:
 		return  # o host não precisa aplicar seu próprio snapshot
@@ -99,7 +99,7 @@ func receive_world_snapshot(snapshot: Dictionary) -> void:
 	world_snapshot_received.emit(snapshot)
 
 ## Recebe um lote de edições de terreno (apenas cliente).
-[remote]
+@rpc("any_peer", "call_local", "reliable")
 func receive_terrain_edits_batch(edits: Array) -> void:
 	if network.is_host:
 		return
@@ -119,7 +119,7 @@ func receive_terrain_edits_batch(edits: Array) -> void:
 		streamer.refresh_chunks()
 
 ## Recebe um objeto construído (apenas cliente).
-[remote]
+@rpc("any_peer", "call_local", "reliable")
 func receive_built_object(obj_id: int, data: Dictionary) -> void:
 	if network.is_host:
 		return
@@ -128,7 +128,7 @@ func receive_built_object(obj_id: int, data: Dictionary) -> void:
 	built_object_received.emit(obj_id, data)
 
 ## Recebe um evento mundial (apenas cliente).
-[remote]
+@rpc("any_peer", "call_local", "reliable")
 func receive_world_event(event_type: String, data: Dictionary) -> void:
 	if network.is_host:
 		return
@@ -143,7 +143,7 @@ func receive_world_event(event_type: String, data: Dictionary) -> void:
 	world_event_received.emit(event)
 
 ## Recebe dados de um chunk solicitado (apenas cliente).
-[remote]
+@rpc("any_peer", "call_local", "reliable")
 func receive_chunk_data(cx: int, cz: int, vertex_array: Array) -> void:
 	if network.is_host:
 		return

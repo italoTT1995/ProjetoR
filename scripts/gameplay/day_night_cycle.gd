@@ -125,10 +125,10 @@ signal _cycle_phase_changed(phase: String)
 func _on_peer_connected(peer_id: int) -> void:
 	if _is_host():
 		# Sincroniza o tempo para o novo jogador
-		Multiplayer.rpc_id(peer_id, "sync_time", time_of_day)
+		rpc_id(peer_id, "sync_time", time_of_day)
 
 ## Sincroniza o tempo para um cliente (RPC).
-[remote]
+@rpc("any_peer", "call_local", "reliable")
 func sync_time(server_time: float) -> void:
 	if _is_host():
 		return
