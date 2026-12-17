@@ -1,20 +1,13 @@
 extends Node
 class_name SaveManager
 
-## Gerenciador de salvamento e carregamento do mundo.
-## Persiste localmente em user://: seed, configuracao, edicoes de terreno,
-## objetos construidos, eventos, inventario, vida, civilizacoes e tempo.
-## Separa dados do mundo de dados temporarios de sessao.
+const SAVE_PATH = "user://world_forge_shared.json"
+const SESSION_PATH = "user://world_forge_session.json"
 
-const SAVE_PATH := "user://world_forge_shared.json"
-const SESSION_PATH := "user://world_forge_session.json"
-
-## Salva o estado completo do mundo (chamado pelo host ou em modo offline).
-func save_world(generator: WorldGenerator, world_state: WorldState = null,
-                health: HealthSystem = null, inventory: InventorySystem = null,
-                civilization: CivilizationSystem = null, day_night: DayNightCycle = null,
-                simulation: AutonomousSimulation = null, profession: ProfessionSystem = null) -> void:
-	var payload := {
+func save_world(generator, world_state = null, health = null, inventory = null,
+                civilization = null, day_night = null,
+                simulation = null, profession = null) -> void:
+	var payload = {
 		"seed": generator.world_seed,
 		"edits": generator.edits,
 		"generation_config": {
@@ -28,13 +21,11 @@ func save_world(generator: WorldGenerator, world_state: WorldState = null,
 		}
 	}
 
-	# Estado do mundo (multiplayer)
 	if world_state != null:
 		payload["world_state"] = world_state.get_sync_snapshot()
 
-	# Dados de gameplay (Design Rules)
 	if health != null:
-		var health_data := {}
+		var health_data = {}
 		for key in health.player_health.keys():
 			health_data[key] = health.player_health[key]
 		payload["player_health"] = health_data
@@ -51,21 +42,19 @@ func save_world(generator: WorldGenerator, world_state: WorldState = null,
 		payload["time_of_day"] = day_night.time_of_day
 		payload["is_day"] = day_night.is_day
 
-	# Dados de simulacao autonoma (NPCs)
 	if simulation != null:
-		var npcs_data := []
+		var npcs_data = []
 		for key in simulation.npcs.keys():
-			var npc_ref := simulation.npcs[key]
+			var npc_ref = simulation.npcs[key]
 			if npc_ref != null and npc_ref.is_alive:
 				npcs_data.append(npc_ref.get_save_data())
 		payload["npcs"] = npcs_data
 		payload["next_npc_id"] = simulation._next_npc_id
 
-	# Dados de profissoes e maestrias
 	if profession != null:
 		payload["professions"] = profession.get_save_data()
 
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(payload))
 		file.close()
@@ -73,27 +62,24 @@ func save_world(generator: WorldGenerator, world_state: WorldState = null,
 	else:
 		push_error("Falha ao salvar o mundo em %s" % [SAVE_PATH])
 
-## Salva apenas dados temporarios da sessao (ex.: lista de jogadores, porta).
-func save_session_data(session_data: Dictionary) -> void:
-	var file := FileAccess.open(SESSION_PATH, FileAccess.WRITE)
+func save_session_data(session_data) -> void:
+	var file = FileAccess.open(SESSION_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(session_data))
 		file.close()
 		print("Sessao salva: ", SESSION_PATH)
 
-## Carrega o estado do mundo. Retorna true se sucesso.
-func load_world(generator: WorldGenerator, world_state: WorldState = null,
-                health: HealthSystem = null, inventory: InventorySystem = null,
-                civilization: CivilizationSystem = null, day_night: DayNightCycle = null,
-                simulation: AutonomousSimulation = null, profession: ProfessionSystem = null) -> bool:
+func load_world(generator, world_state = null, health = null, inventory = null,
+                civilization = null, day_night = null,
+                simulation = null, profession = null) -> bool:
 	if not FileAccess.file_exists(SAVE_PATH):
 		return false
 
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var file = FileAccess.open(SAVE_PATH, FileAccess.READ)
 	if file == null:
 		return false
 
-	var data: Variant = JSON.parse_string(file.get_as_text())
+	var data = JSON.parse_string(file.get_as_text())
 	file.close()
 	if typeof(data) != TYPE_DICTIONARY:
 		return false
@@ -101,11 +87,9 @@ func load_world(generator: WorldGenerator, world_state: WorldState = null,
 	generator.configure(int(data.get("seed", generator.world_seed)))
 	generator.edits = data.get("edits", {})
 
-	# Restaura estado do mundo (multiplayer)
 	if world_state != null and data.has("world_state"):
 		world_state.apply_snapshot(data.get("world_state"))
 
-	# Restaura dados de gameplay
 	if health != null and data.has("player_health"):
 		health.player_health = data.get("player_health")
 
@@ -122,38 +106,33 @@ func load_world(generator: WorldGenerator, world_state: WorldState = null,
 		day_night.is_day = bool(data.get("is_day", true))
 		day_night._update_lighting()
 
-	# Restaura dados de simulacao autonoma (NPCs)
 	if simulation != null and data.has("npcs"):
 		simulation._next_npc_id = data.get("next_npc_id", 1)
 		for npc_data in data.get("npcs"):
 			simulation.spawn_npc_from_data(npc_data)
 
-	# Restaura dados de profissoes
 	if profession != null and data.has("professions"):
 		profession.load_save_data(data.get("professions"))
 
 	return true
 
-## Carrega dados temporarios da sessao. Retorna dicionario vazio se nao existir.
 func load_session_data() -> Dictionary:
 	if not FileAccess.file_exists(SESSION_PATH):
 		return {}
-	var file := FileAccess.open(SESSION_PATH, FileAccess.READ)
+	var file = FileAccess.open(SESSION_PATH, FileAccess.READ)
 	if file == null:
 		return {}
-	var data: Variant = JSON.parse_string(file.get_as_text())
+	var data = JSON.parse_string(file.get_as_text())
 	file.close()
 	if typeof(data) != TYPE_DICTIONARY:
 		return {}
 	return data
 
-## Verifica se existe um save de mundo.
 func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
 
-## Remove o save do mundo.
 func delete_save() -> void:
 	if FileAccess.file_exists(SAVE_PATH):
-		var dir := DirAccess.open(SAVE_PATH.get_base_dir())
+		var dir = DirAccess.open(SAVE_PATH.get_base_dir())
 		if dir != null:
 			dir.remove(SAVE_PATH.get_file())

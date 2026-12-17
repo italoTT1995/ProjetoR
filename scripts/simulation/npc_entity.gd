@@ -1,24 +1,18 @@
 extends CharacterBody3D
 class_name NPCEntity
 
-## Entidade base de NPC com simulação de vida autônoma.
-## Cada NPC tem personalidade, necessidades, idade, profissão e relacionamentos.
+signal npc_thought(npc_id, thought)
+signal npc_needs_changed(npc_id, needs)
+signal npc_died(npc_id)
+signal npc_born(npc_id, name)
+signal npc_age_changed(npc_id, age)
 
-# Sinais
-signal npc_thought(npc_id: int, thought: String)
-signal npc_needs_changed(npc_id: int, needs: Dictionary)
-signal npc_died(npc_id: int)
-signal npc_born(npc_id: int, name: String)
-signal npc_age_changed(npc_id: int, age: int)
+var npc_id = -1
+var npc_name = "NPC"
+var npc_type = "common"
 
-# Identificação
-var npc_id: int = -1
-var npc_name: String = "NPC"
-var npc_type: String = "common"  # common, merchant, guard, noble, leader
-
-# Personalidade (traços que afetam comportamento)
-var personality: Dictionary = {
-	"aggressiveness": 0.5,  # 0.0 a 1.0
+var personality = {
+	"aggressiveness": 0.5,
 	"curiosity": 0.5,
 	"sociability": 0.5,
 	"laziness": 0.5,
@@ -26,8 +20,7 @@ var personality: Dictionary = {
 	"honesty": 0.5
 }
 
-# Necessidades (0.0 = satisfeito, 1.0 = crítico)
-var needs: Dictionary = {
+var needs = {
 	"hunger": 0.0,
 	"sleep": 0.0,
 	"social": 0.0,
@@ -35,35 +28,30 @@ var needs: Dictionary = {
 	"leisure": 0.0
 }
 
-# Estado de vida
-var age: int = 0  # em dias de simulação
-var life_stage: String = "child"  # child, adult, elderly
-var is_alive: bool = true
-var is_sleeping: bool = false
-var current_goal: String = "survive"
-var current_action: String = "idle"
+var age = 0
+var life_stage = "child"
+var is_alive = true
+var is_sleeping = false
+var current_goal = "survive"
+var current_action = "idle"
 
-# Profissão e status
-var profession: String = "commoner"  # commoner, farmer, blacksmith, merchant, guard, noble, leader
-var social_class: String = "peasant"  # peasant, citizen, noble, leader
-var wealth: int = 0
+var profession = "commoner"
+var social_class = "peasant"
+var wealth = 0
 
-# Memória e relacionamentos
-var memory: Dictionary = {}  # chave: entidade_id -> {last_interaction, relationship_value, events: []}
-var home_position: Vector3 = Vector3.ZERO
-var work_position: Vector3 = Vector3.ZERO
+var memory = {}
+var home_position = Vector3.ZERO
+var work_position = Vector3.ZERO
 
-# Referências
-var mind: NPCMind
-var needs_mgr: NeedsSystem
-var life_cycle: LifeCycle
-var relationship_mgr: RelationshipSystem
-var simulation: AutonomousSimulation
-var profession_system: ProfessionSystem
+var mind
+var needs_mgr
+var life_cycle
+var relationship_mgr
+var simulation
+var profession_system
 
-# Controle de atualização
-var update_timer: float = 0.0
-const UPDATE_INTERVAL: float = 1.0  # atualizar decisão a cada 1 segundo
+var update_timer = 0.0
+const UPDATE_INTERVAL = 1.0
 
 func _ready() -> void:
 	mind = NPCMind.new()
@@ -82,13 +70,11 @@ func _ready() -> void:
 	relationship_mgr.npc = self
 	add_child(relationship_mgr)
 
-	# Inicializa necessidades
 	needs_mgr.initialize_needs()
 	life_cycle.initialize_age()
 
-	# Inicializa profissão baseada na personalidade
 	if profession_system != null:
-		var suggested := profession_system.suggest_profession_for_npc(personality, needs)
+		var suggested = profession_system.suggest_profession_for_npc(personality, needs)
 		profession_system.init_entity(npc_id, suggested, true)
 		print("NPC %s escolheu profissão: %s" % [npc_name, suggested])
 
@@ -102,14 +88,11 @@ func _process(delta: float) -> void:
 		_update_simulation(delta)
 
 func _update_simulation(delta: float) -> void:
-	# Atualiza necessidades (fome aumenta, sono aumenta, etc.)
 	needs_mgr.update_needs(delta)
 
-	# Verifica se precisa dormir
 	if needs.sleep > 0.8 and not is_sleeping and life_cycle.is_night_time():
 		_start_sleeping()
 
-	# Verifica se está com fome crítica
 	if needs.hunger > 0.9:
 		current_goal = "find_food"
 		current_action = "seeking_food"
@@ -117,59 +100,46 @@ func _update_simulation(delta: float) -> void:
 		current_goal = "find_sleep"
 		current_action = "seeking_sleep"
 	else:
-		# Decisão baseada na mente/personalidade
 		mind.make_decision()
 
-	# Atualiza idade
 	life_cycle.update_age(delta)
 
-	# Emit sinal de pensamento ocasionalmente
-	if randf() < 0.05:  # 5% chance por atualização
-		var thought := mind.get_random_thought()
+	if randf() < 0.05:
+		var thought = mind.get_random_thought()
 		npc_thought.emit(npc_id, thought)
 
-## Inicia o sono do NPC.
 func _start_sleeping() -> void:
 	is_sleeping = true
 	current_action = "sleeping"
 	current_goal = "rest"
 	print("NPC %s está dormindo." % [npc_name])
 
-## Acorda o NPC.
 func wake_up() -> void:
 	is_sleeping = false
 	current_action = "idle"
 	needs.sleep = 0.0
 	print("NPC %s acordou." % [npc_name])
 
-## Alimenta o NPC.
 func eat(food_amount: float) -> void:
 	needs.hunger = max(0.0, needs.hunger - food_amount)
 	current_goal = "survive"
 	current_action = "idle"
 	print("NPC %s comeu. Fome: %.1f" % [npc_name, needs.hunger])
 
-## Interage com outra entidade (jogador ou NPC).
 func interact_with(other_entity_id: int, interaction_type: String) -> void:
 	relationship_mgr.record_interaction(other_entity_id, interaction_type)
 	mind.record_interaction(other_entity_id, interaction_type)
 
-	# Emit pensamento sobre a interação
-	var thought := mind.generate_interaction_thought(other_entity_id, interaction_type)
+	var thought = mind.generate_interaction_thought(other_entity_id, interaction_type)
 	npc_thought.emit(npc_id, thought)
 
-## Recebe dano.
 func take_damage(amount: int, source_id: int = -1) -> void:
-	var old_health := 100  # placeholder - vida poderia ser um atributo
-	# Aqui poderia haver um sistema de saúde separado
 	print("NPC %s recebeu %d de dano de %d" % [npc_name, amount, source_id])
 
-	# Lembra do agressor
 	if source_id >= 0:
 		relationship_mgr.modify_relationship(source_id, -0.3)
 		personality.aggressiveness = min(1.0, personality.aggressiveness + 0.1)
 
-## Morre permanentemente.
 func die() -> void:
 	if not is_alive:
 		return
@@ -178,7 +148,6 @@ func die() -> void:
 	print("NPC %s morreu aos %d dias." % [npc_name, age])
 	queue_free()
 
-## Retorna dados serializáveis para salvamento.
 func get_save_data() -> Dictionary:
 	return {
 		"id": npc_id,
@@ -202,7 +171,6 @@ func get_save_data() -> Dictionary:
 		"memory": memory
 	}
 
-## Aplica dados salvos.
 func load_save_data(data: Dictionary) -> void:
 	npc_id = data.get("id", -1)
 	npc_name = data.get("name", "NPC")
@@ -220,12 +188,12 @@ func load_save_data(data: Dictionary) -> void:
 	wealth = data.get("wealth", 0)
 	memory = data.get("memory", {})
 
-	var pos := data.get("position", [0, 24, 0])
+	var pos = data.get("position", [0, 24, 0])
 	global_position = Vector3(pos[0], pos[1], pos[2])
-	var rot := data.get("rotation", [0, 0, 0])
+	var rot = data.get("rotation", [0, 0, 0])
 	rotation = Vector3(rot[0], rot[1], rot[2])
 
-	var home := data.get("home_position", [0, 24, 0])
+	var home = data.get("home_position", [0, 24, 0])
 	home_position = Vector3(home[0], home[1], home[2])
-	var work := data.get("work_position", [0, 24, 0])
+	var work = data.get("work_position", [0, 24, 0])
 	work_position = Vector3(work[0], work[1], work[2])

@@ -1,17 +1,12 @@
 extends Node
 class_name NPCMind
 
-## Sistema de mente/IA do NPC.
-## Responsável por pensamentos, tomada de decisão e memória de interações.
-
 var npc: NPCEntity
 
-# Memória de interações recentes
-var recent_thoughts: Array = []
-var decision_history: Array = []
+var recent_thoughts = []
+var decision_history = []
 
-# Objetivos possíveis
-var available_goals: Array = [
+var available_goals = [
 	"survive",
 	"find_food",
 	"find_sleep",
@@ -26,31 +21,27 @@ var available_goals: Array = [
 func _ready() -> void:
 	pass
 
-## Toma uma decisão baseada nas necessidades e personalidade do NPC.
 func make_decision() -> void:
-	var npc_ref := npc
+	var npc_ref = npc
 	if npc_ref == null or not npc_ref.is_alive:
 		return
 
-	var needs := npc_ref.needs
-	var personality := npc_ref.personality
+	var needs = npc_ref.needs
+	var personality = npc_ref.personality
 
-	# Prioriza necessidades críticas
-	var best_goal := "survive"
-	var best_score := -999.0
+	var best_goal = "survive"
+	var best_score = -999.0
 
 	for goal in available_goals:
-		var score := _evaluate_goal(goal, needs, personality)
+		var score = _evaluate_goal(goal, needs, personality)
 		if score > best_score:
 			best_score = score
 			best_goal = goal
 
-	# Só muda se o objetivo for diferente
 	if best_goal != npc_ref.current_goal:
 		npc_ref.current_goal = best_goal
 		npc_ref.current_action = _goal_to_action(best_goal)
 
-		# Registra decisão
 		decision_history.append({
 			"time": Time.get_unix_time_from_system(),
 			"goal": best_goal,
@@ -60,9 +51,8 @@ func make_decision() -> void:
 		if decision_history.size() > 100:
 			decision_history.pop_front()
 
-## Avalia a prioridade de um objetivo.
 func _evaluate_goal(goal: String, needs: Dictionary, personality: Dictionary) -> float:
-	var score := 0.0
+	var score = 0.0
 
 	match goal:
 		"find_food":
@@ -95,7 +85,6 @@ func _evaluate_goal(goal: String, needs: Dictionary, personality: Dictionary) ->
 
 	return score
 
-## Converte objetivo em ação atual.
 func _goal_to_action(goal: String) -> String:
 	match goal:
 		"find_food": return "seeking_food"
@@ -109,13 +98,12 @@ func _goal_to_action(goal: String) -> String:
 		"survive": return "idle"
 		_: return "idle"
 
-## Gera um pensamento aleatório baseado na personalidade.
 func get_random_thought() -> String:
-	var npc_ref := npc
+	var npc_ref = npc
 	if npc_ref == null:
 		return ""
 
-	var thoughts := []
+	var thoughts = []
 
 	if npc_ref.needs.hunger > 0.7:
 		thoughts.append("Estou com fome...")
@@ -136,13 +124,12 @@ func get_random_thought() -> String:
 
 	return thoughts[randi() % thoughts.size()]
 
-## Gera pensamento sobre uma interacao.
 func generate_interaction_thought(other_entity_id: int, interaction_type: String) -> String:
-	var npc_ref := npc
+	var npc_ref = npc
 	if npc_ref == null:
 		return ""
 
-	var relationship := 0.0
+	var relationship = 0.0
 	if npc_ref.relationship_mgr != null:
 		relationship = npc_ref.relationship_mgr.get_relationship(other_entity_id)
 
@@ -164,13 +151,12 @@ func generate_interaction_thought(other_entity_id: int, interaction_type: String
 			return "%d me ignorou." % [other_entity_id]
 		_: return "Interagi com %d." % [other_entity_id]
 
-## Registra uma interacao na memoria da mente.
 func record_interaction(other_entity_id: int, interaction_type: String) -> void:
-	var npc_ref := npc
+	var npc_ref = npc
 	if npc_ref == null:
 		return
 
-	var key := str(other_entity_id)
+	var key = str(other_entity_id)
 	if not npc_ref.memory.has(key):
 		npc_ref.memory[key] = {
 			"relationship": 0.0,
@@ -178,9 +164,9 @@ func record_interaction(other_entity_id: int, interaction_type: String) -> void:
 			"events": []
 		}
 
-	var mem := npc_ref.memory[key]
+	var mem = npc_ref.memory[key]
 	mem.last_interaction = Time.get_unix_time_from_system()
-	var events := mem.events
+	var events = mem.events
 	events.append({
 		"type": interaction_type,
 		"time": Time.get_unix_time_from_system()
@@ -188,7 +174,6 @@ func record_interaction(other_entity_id: int, interaction_type: String) -> void:
 	if events.size() > 50:
 		events.pop_front()
 
-## Retorna o ultimo pensamento.
 func get_last_thought() -> String:
 	if recent_thoughts.size() > 0:
 		return recent_thoughts[-1]

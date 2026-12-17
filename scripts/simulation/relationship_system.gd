@@ -1,44 +1,37 @@
 extends Node
 class_name RelationshipSystem
 
-## Sistema de relacionamentos entre NPCs e jogadores.
-## Cada entidade mantém um valor de relacionamento com outras entidades.
-
 var npc: NPCEntity
 
-# Relacionamentos: entity_id -> {value: -1.0 a 1.0, type: String, last_interaction: float}
-var relationships: Dictionary = {}
+var relationships = {}
 
-# Tipos de relacionamento
-const RELATION_ENEMY: float = -1.0
-const RELATION_DISLIKE: float = -0.5
-const RELATION_NEUTRAL: float = 0.0
-const RELATION_LIKE: float = 0.5
-const RELATION_FRIEND: float = 0.8
-const RELATION_FAMILY: float = 1.0
+const RELATION_ENEMY = -1.0
+const RELATION_DISLIKE = -0.5
+const RELATION_NEUTRAL = 0.0
+const RELATION_LIKE = 0.5
+const RELATION_FRIEND = 0.8
+const RELATION_FAMILY = 1.0
 
 func _ready() -> void:
 	pass
 
-## Registra uma interação com outra entidade.
 func record_interaction(other_entity_id: int, interaction_type: String) -> void:
-	var npc_ref := npc
+	var npc_ref = npc
 	if npc_ref == null:
 		return
 
-	var key := str(other_entity_id)
+	var key = str(other_entity_id)
 	if not relationships.has(key):
 		relationships[key] = {
-			"value": RELATION_NEUTRAL,
+			"value": 0.0,
 			"type": "neutral",
 			"last_interaction": Time.get_unix_time_from_system()
 		}
 
-	var rel := relationships[key]
+	var rel = relationships[key]
 	rel.last_interaction = Time.get_unix_time_from_system()
 
-	# Modifica o valor baseado no tipo de interação
-	var change := 0.0
+	var change = 0.0
 	match interaction_type:
 		"talk": change = 0.05
 		"trade": change = 0.1
@@ -54,68 +47,72 @@ func record_interaction(other_entity_id: int, interaction_type: String) -> void:
 
 	print("NPC %s relação com %d: %.2f (%s)" % [npc_ref.npc_name, other_entity_id, rel.value, rel.type])
 
-## Modifica diretamente o valor do relacionamento.
 func modify_relationship(other_entity_id: int, change: float) -> void:
-	var npc_ref := npc
+	var npc_ref = npc
 	if npc_ref == null:
 		return
 
-	var key := str(other_entity_id)
+	var key = str(other_entity_id)
 	if not relationships.has(key):
 		relationships[key] = {
-			"value": RELATION_NEUTRAL,
+			"value": 0.0,
 			"type": "neutral",
 			"last_interaction": Time.get_unix_time_from_system()
 		}
 
-	var rel := relationships[key]
+	var rel = relationships[key]
 	rel.value = clampf(rel.value + change, -1.0, 1.0)
 	_update_relation_type(rel)
 
-## Retorna o valor do relacionamento com outra entidade (-1.0 a 1.0).
-func get_relationship(other_entity_id: int) -> Float:
-	var rel := relationships.get(str(other_entity_id))
-	return rel.value if rel else RELATION_NEUTRAL
+func get_relationship(other_entity_id: int) -> float:
+	var npc_ref = npc
+	if npc_ref == null:
+		return 0.0
 
-## Retorna o tipo de relacionamento.
+	var rel = relationships.get(str(other_entity_id))
+	if rel != null:
+		return rel.value
+	return 0.0
+
 func get_relation_type(other_entity_id: int) -> String:
-	var rel := relationships.get(str(other_entity_id))
-	return rel.type if rel else "neutral"
+	var npc_ref = npc
+	if npc_ref == null:
+		return "neutral"
 
-## Atualiza o tipo baseado no valor.
+	var rel = relationships.get(str(other_entity_id))
+	if rel != null:
+		return rel.type
+	return "neutral"
+
 func _update_relation_type(rel: Dictionary) -> void:
-	var value := rel.value
-	if value <= RELATION_ENEMY:
+	var value = rel.value
+	if value <= -1.0:
 		rel.type = "enemy"
-	elif value <= RELATION_DISLIKE:
+	elif value <= -0.5:
 		rel.type = "dislike"
-	elif value <= RELATION_NEUTRAL:
+	elif value <= 0.0:
 		rel.type = "neutral"
-	elif value <= RELATION_LIKE:
+	elif value <= 0.5:
 		rel.type = "like"
-	elif value <= RELATION_FAMILY:
+	elif value <= 0.8:
 		rel.type = "friend"
 	else:
 		rel.type = "family"
 
-## Retorna true se a outra entidade é considerada amiga.
 func is_friend(other_entity_id: int) -> bool:
-	var rel := relationships.get(str(other_entity_id))
-	return rel != null and rel.value >= RELATION_FRIEND
+	var rel = relationships.get(str(other_entity_id))
+	return rel != null and rel.value >= 0.8
 
-## Retorna true se a outra entidade é considerada inimiga.
 func is_enemy(other_entity_id: int) -> bool:
-	var rel := relationships.get(str(other_entity_id))
-	return rel != null and rel.value <= RELATION_ENEMY
+	var rel = relationships.get(str(other_entity_id))
+	return rel != null and rel.value <= -1.0
 
-## Retorna todos os relacionamentos.
 func get_all_relationships() -> Dictionary:
 	return relationships.duplicate()
 
-## Limpa relacionamentos antigos (opcional).
-func cleanup_old_relationships(max_age_seconds: float = 7776000.0) -> void:  # 90 dias
-	var now := Time.get_unix_time_from_system()
-	var keys_to_remove := []
+func cleanup_old_relationships(max_age_seconds: float = 7776000.0) -> void:
+	var now = Time.get_unix_time_from_system()
+	var keys_to_remove = []
 	for key in relationships.keys():
 		if now - relationships[key].last_interaction > max_age_seconds:
 			keys_to_remove.append(key)

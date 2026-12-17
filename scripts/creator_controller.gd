@@ -1,31 +1,23 @@
 extends Node
 class_name CreatorController
 
-## Modo Criador / Deus.
-## Permite editar a altura do terreno via raio do mouse.
-## Em multijogador, apenas o cargo Administrador pode editar o terreno.
+var active = false
+var camera
+var streamer
+var generator
+var hud_label
 
-var active: bool = false
-var camera: Camera3D
-var streamer: WorldStreamer
-var generator: WorldGenerator
-var hud_label: Label
-
-# Referência opcional ao gerenciador de permissoes (multijogador).
-var permissions: PermissionsManager = null
-# Referência opcional ao sincronizador de mundo (multijogador).
-var world_sync: WorldSync = null
-# ID do peer local (para validacao de permissao).
-var local_peer_id: int = -1
-# Indica se este cliente é o anfitriao.
-var is_host: bool = false
+var permissions = null
+var world_sync = null
+var local_peer_id = -1
+var is_host = false
 
 func toggle() -> void:
 	active = not active
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if active else Input.MOUSE_MODE_CAPTURED
 	_update_hud()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not active or camera == null:
 		return
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
@@ -34,42 +26,37 @@ func _process(_delta: float) -> void:
 		_edit_from_cursor(-1.0)
 
 func _edit_from_cursor(amount: float) -> void:
-	# Validacao de permissao: apenas Administrador pode editar terreno.
 	if not _can_edit_terrain():
 		return
 
-	var mouse := get_viewport().get_mouse_position()
-	var origin := camera.project_ray_origin(mouse)
-	var end := origin + camera.project_ray_normal(mouse) * 300.0
-	var query := PhysicsRayQueryParameters3D.create(origin, end)
-	var hit := camera.get_world_3d().direct_space_state.intersect_ray(query)
+	var mouse = get_viewport().get_mouse_position()
+	var origin = camera.project_ray_origin(mouse)
+	var end = origin + camera.project_ray_normal(mouse) * 300.0
+	var query = PhysicsRayQueryParameters3D.create(origin, end)
+	var hit = camera.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return
-	var point: Vector3 = hit.position
+	var point = hit.position
 	generator.edit_height(point, amount * 0.12, 7.0)
 	streamer.rebuild_near(point)
 	_update_hud()
 
-	# Propaga a edicao para os clientes se for o host em sessao ativa.
 	if is_host and world_sync != null:
-		var new_height := generator.height_at(point.x, point.z)
+		var new_height = generator.height_at(point.x, point.z)
 		world_sync.broadcast_terrain_edit(point.x, point.z, new_height)
 
 func _can_edit_terrain() -> bool:
-	# Sem rede (single player): sempre permite.
 	if permissions == null:
 		return true
-	# Host é sempre administrador.
 	if is_host:
 		return true
-	# Cliente verifica seu cargo.
 	return permissions.can_execute(local_peer_id, "edit_terrain")
 
 func _update_hud() -> void:
 	if hud_label:
-		var mode := "ATIVO" if active else "INATIVO"
-		var perm := ""
+		var mode = "ATIVO" if active else "INATIVO"
+		var perm = ""
 		if permissions != null and not is_host:
-			var role := permissions.get_role(local_peer_id)
+			var role = permissions.get_role(local_peer_id)
 			perm = " | Cargo: %s" % [role]
 		hud_label.text = "WORLD FORGE | MODO CRIADOR: %s | Clique esquerdo: elevar | direito: abaixar%s" % [mode, perm]
