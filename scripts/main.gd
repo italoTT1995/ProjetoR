@@ -52,7 +52,7 @@ var ui_visible: bool = false
 var remote_players: Dictionary = {}  # peer_id -> PlayerSync
 
 func _ready() -> void:
-	# --- Sistemas existentes (Milestone 02) ---
+	# --- 1. Sistemas base (Milestone 02) ---
 	generator = WorldGenerator.new()
 	generator.configure(18427)
 	add_child(generator)
@@ -60,11 +60,22 @@ func _ready() -> void:
 	saver = SaveManager.new()
 	add_child(saver)
 
+	# --- 2. Sistemas multiplayer/gameplay PRIMEIRO (criam network, session, health, inventory, profession, etc.) ---
+	_setup_multiplayer_systems()
+
+	# --- 3. Ambiente (precisa de day_night que é criado no setup) ---
 	_create_environment()
+
+	# --- 4. Jogador (precisa de network, session, health, inventory, profession, combat) ---
 	_create_player()
+
+	# --- 5. Streamer (precisa de player) ---
 	_create_streamer()
+
+	# --- 6. HUD ---
 	_create_hud()
 
+	# --- 7. Creator (precisa de player, streamer, generator, hud, permissions, world_sync, network, session) ---
 	creator = CreatorController.new()
 	creator.camera = player.camera
 	creator.streamer = streamer
@@ -78,10 +89,7 @@ func _ready() -> void:
 
 	streamer.refresh_chunks()
 
-	# --- Sistemas multiplayer (Milestone 04) ---
-	_setup_multiplayer_systems()
-
-	# --- UI de sessão ---
+	# --- 8. UI de sessão ---
 	_create_session_ui()
 
 	print("WORLD FORGE MASSIVE ready. Explore with WASD and mouse.")
